@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { iconSvg } from '../core/icon.ts';
-import type { LiveReading, Published, ServerStatus } from '../core/models.ts';
+import type { Camera, LiveReading, Published, ServerStatus } from '../core/models.ts';
 import { makeSnapshot, nextText } from '../core/snapshot.ts';
 import { shown } from '../core/trust.ts';
 import { httpWsdot, type Wsdot } from '../wsdot/sources.ts';
@@ -52,13 +52,14 @@ interface Check {
 const ago = (at: number, now: number) => `${Math.round((now - at) / MINUTE)} minutes ago`;
 
 export async function loadStatus(store: Store): Promise<ServerStatus> {
-  const [published, state, live] = await Promise.all([
+  const [published, state, live, cameras] = await Promise.all([
     getJson<Published>(store, KEYS.published),
     getJson<RefreshState>(store, KEYS.refresh),
     getJson<LiveReading>(store, KEYS.live),
+    getJson<Camera[]>(store, KEYS.cameras),
   ]);
   const r = { ...EMPTY_REFRESH, ...state };
-  return { published, fetchedAt: r.fetchedAt, checkedAt: r.checkedAt, error: r.error, live };
+  return { published, fetchedAt: r.fetchedAt, checkedAt: r.checkedAt, error: r.error, live, cameras };
 }
 
 /** GET /healthcheck, for the daily canary (github.com/andrewmacheret/canary) */

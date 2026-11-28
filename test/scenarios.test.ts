@@ -3,10 +3,13 @@ import * as Seattle from '../src/core/seattle.ts';
 import { doubtsAt, statusAt } from '../src/core/timeline.ts';
 import { loadStatus, statusBody } from '../src/lambda/api.ts';
 import { EMAILS_PER_DAY } from '../src/lambda/publish.ts';
-import type { ModelState } from '../src/lambda/state.ts';
+import type { ModelState, RefreshState } from '../src/lambda/state.ts';
 import { getJson, KEYS } from '../src/lambda/store.ts';
 import { ProviderError } from '../src/llm/providers.ts';
 import { resolve } from '../src/timeline/resolve.ts';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import type { WsdotCamera } from '../src/wsdot/cameras.ts';
 import { alertFixture, approvedAnswer, approvedRead, documentHash, rawPage, seattleTime, stampTime } from './support.ts';
 import { approved, type Behavior, World } from './world.ts';
 
@@ -348,6 +351,46 @@ describe("WSDOT's travel time sensors", () => {
     await w.tick(at + 40 * MINUTE); // same reading again
     const history = await getJson<unknown[]>(w.store, KEYS.sensorHistory('2026-12-01'));
     expect(history).toHaveLength(3);
+  });
+});
+
+describe('cameras', () => {
+  const FEED: WsdotCamera[] = JSON.parse(
+    gunzipSync(readFileSync(new URL('./feeds/cameras-20261128024622.json.gz', import.meta.url))).toString('utf8'),
+  );
+
+  it('are read once a day and served with the status', async () => {
+    const w = await afterOldPage(QUIET);
+    let reads = 0;
+    w.cameras = FEED;
+    const fetchCameras = w.wsdot.cameras;
+    w.wsdot.cameras = async () => {
+      reads++;
+      return fetchCameras();
+    };
+    await w.tick(QUIET);
+    await w.tick(QUIET + 15 * MINUTE);
+    await w.tick(QUIET + 23 * 60 * MINUTE);
+    expect(reads).toBe(1);
+    await w.tick(QUIET + 24 * 60 * MINUTE);
+    expect(reads).toBe(2);
+    const status = JSON.parse(String(((await w.get('/status')) as { body: string }).body));
+    expect(status.cameras).toHaveLength(52);
+    expect(status.cameras[0].name).toBe('Yesler Way');
+  });
+
+  it('keep the last list and try again next run when WSDOT has none', async () => {
+    const w = await afterOldPage(QUIET);
+    w.cameras = FEED;
+    await w.tick(QUIET);
+    w.cameras = [];
+    await w.tick(QUIET + 24 * 60 * MINUTE);
+    const state = await getJson<RefreshState>(w.store, KEYS.refresh);
+    expect(state?.camerasError).toBe('No express lane cameras in the response');
+    expect(await getJson<unknown[]>(w.store, KEYS.cameras)).toHaveLength(52);
+    w.cameras = FEED;
+    await w.tick(QUIET + 24 * 60 * MINUTE + 15 * MINUTE);
+    expect((await getJson<RefreshState>(w.store, KEYS.refresh))?.camerasError).toBeNull();
   });
 });
 

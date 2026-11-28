@@ -1,5 +1,6 @@
 import { type LiveReading, SOURCES, type TripTimes } from '../core/models.ts';
 import { fetchAlerts, USER_AGENT, type WsdotAlert, wsdotDate } from './alerts.ts';
+import { CAMERAS_URL, type WsdotCamera } from './cameras.ts';
 
 // Everything the refresh reads from WSDOT, behind one interface so tests can replace it.
 
@@ -36,6 +37,7 @@ export interface Wsdot {
   page(): Promise<string>;
   alerts(): Promise<WsdotAlert[]>;
   travelTimes(): Promise<WsdotTravelTime[]>;
+  cameras(): Promise<WsdotCamera[]>;
 }
 
 /** The newest reading of each direction. 0 means WSDOT measured nothing. */
@@ -90,6 +92,16 @@ export function httpWsdot(accessCode: () => Promise<string>, fetchFn: typeof fet
       const data = await res.json();
       if (!Array.isArray(data)) throw new Error('Travel Times returned something other than a list');
       return data as WsdotTravelTime[];
+    },
+    async cameras() {
+      const res = await fetchFn(`${CAMERAS_URL}?AccessCode=${encodeURIComponent(await accessCode())}`, {
+        headers: { 'User-Agent': USER_AGENT },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!res.ok) throw new Error(`Highway Cameras returned HTTP ${res.status}`);
+      const data = await res.json();
+      if (!Array.isArray(data)) throw new Error('Highway Cameras returned something other than a list');
+      return data as WsdotCamera[];
     },
   };
 }

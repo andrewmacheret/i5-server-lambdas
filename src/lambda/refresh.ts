@@ -4,6 +4,7 @@ import type { Document } from '../llm/answer.ts';
 import { emptyAnswerFile } from '../llm/chain.ts';
 import { alertDocument, pageDocument, textHash } from '../llm/documents.ts';
 import { alertHash, isExpressLaneAlert } from '../wsdot/alerts.ts';
+import { corridorCameras } from '../wsdot/cameras.ts';
 import { simplify } from '../wsdot/simplify.ts';
 import { liveReading, type Wsdot } from '../wsdot/sources.ts';
 import { type ActiveAlert, type ActiveState, type AnswerFile, EMPTY_REFRESH, type RefreshState } from './state.ts';
@@ -18,6 +19,8 @@ const MINUTE = 60_000;
 export const RETRY_AFTER = 15 * MINUTE;
 /** Stop retrying a document this long after it first appeared */
 export const GIVE_UP_AFTER = 24 * 60 * MINUTE;
+/** The camera list rarely changes, so it's read once a day */
+export const CAMERAS_EVERY = 24 * 60 * MINUTE;
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -110,6 +113,19 @@ export async function refresh(store: Store, wsdot: Wsdot, now: number): Promise<
     state.liveError = null;
   } catch (e) {
     state.liveError = message(e);
+  }
+
+  // Cameras along the express lanes. A failure tries again on the next run.
+  if (state.camerasCheckedAt === null || now - state.camerasCheckedAt >= CAMERAS_EVERY) {
+    try {
+      const cameras = corridorCameras(await wsdot.cameras());
+      if (!cameras.length) throw new Error('No express lane cameras in the response');
+      await putJson(store, KEYS.cameras, cameras);
+      state.camerasCheckedAt = now;
+      state.camerasError = null;
+    } catch (e) {
+      state.camerasError = message(e);
+    }
   }
 
   const retried: string[] = [];

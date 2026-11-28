@@ -8,6 +8,7 @@ import type { CallModel, ModelConfig } from '../src/llm/providers.ts';
 import { ProviderError } from '../src/llm/providers.ts';
 import type { WsdotAlert } from '../src/wsdot/alerts.ts';
 import { numberLines } from '../src/wsdot/simplify.ts';
+import type { WsdotCamera } from '../src/wsdot/cameras.ts';
 import type { Wsdot, WsdotTravelTime } from '../src/wsdot/sources.ts';
 import { approvedAnswer, DOCUMENTS } from './support.ts';
 
@@ -42,6 +43,7 @@ export class World {
   pageError: string | null = null;
   alerts: WsdotAlert[] = [];
   travelTimes: WsdotTravelTime[] = [];
+  cameras: WsdotCamera[] = [];
   behavior: Behavior = approved;
   readonly calls: { at: number; model: string; document: string }[] = [];
   readonly emails: Email[] = [];
@@ -59,6 +61,7 @@ export class World {
     },
     alerts: async () => this.alerts,
     travelTimes: async () => this.travelTimes,
+    cameras: async () => this.cameras,
   };
 
   readonly call: CallModel = async (model, user) => {

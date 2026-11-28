@@ -13,6 +13,9 @@ export interface RefreshState {
   alertsError: string | null;
   liveCheckedAt: number | null;
   liveError: string | null;
+  /** When the camera list was last saved. It's read once a day. */
+  camerasCheckedAt: number | null;
+  camerasError: string | null;
 }
 
 export const EMPTY_REFRESH: RefreshState = {
@@ -23,6 +26,8 @@ export const EMPTY_REFRESH: RefreshState = {
   alertsError: null,
   liveCheckedAt: null,
   liveError: null,
+  camerasCheckedAt: null,
+  camerasError: null,
 };
 
 export interface ActiveAlert {

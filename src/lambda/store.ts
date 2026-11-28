@@ -20,6 +20,7 @@ export const KEYS = {
   refresh: 'refresh.json',
   active: 'active.json',
   live: 'live.json',
+  cameras: 'cameras.json',
   published: 'published.json',
   publishState: 'publish-state.json',
   modelState: 'model-state.json',
