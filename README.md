@@ -57,6 +57,7 @@ The page also shows ⚠ when the server hasn't read WSDOT's page in 2 hours, or 
 | `published` | The timeline: `horizon` (yesterday through 60 days out), `segments` (`start`, `end`, `status`) covering it with no gaps, `doubts`, `notices` (each with the lines it came from), the weekly `schedule`, and the `page` and `alerts` it was read from |
 | `fetchedAt`, `checkedAt`, `error` | When the server last read WSDOT's page, last tried, and why the last try failed |
 | `live` | WSDOT's latest travel times in minutes: `northbound` and `southbound` through the express lanes, and `trips`, which compares downtown Seattle to Everett and back through the express lanes with the regular lanes (`express`, `regular`, and `usual` for the regular lanes) |
+| `cameras` | WSDOT's working cameras along the express lanes, south to north: `id`, `name`, `milepost`, `express` (its name says it looks at the express lanes), `lat`, `lon` and `image`, a JPEG on WSDOT's server. Read once a day. |
 | `current` | What it all means when the response was made: `verdict` (`confident`, `checking` or `uncertain`), `scheduled`, `shown` (null unless confident), `next`, `nextText` and `concerns` |
 
 Use `current.shown`, not `current.scheduled`, if you only want a direction when it's safe to trust.
@@ -90,6 +91,7 @@ Copy the best `answer` from `results` into `override.json`, fix it, and upload i
 | --- | --- |
 | `refresh.json` | When the refresh last ran and read each source, and any errors |
 | `active.json` | The page version and alerts up now, by hash |
+| `cameras.json` | The cameras along the express lanes, from WSDOT's Highway Cameras API |
 | `live.json`, `sensors/history/<day>.json` | The latest travel times, and every reading by day |
 | `pages/<hash>/` | A page version: `page.html` as downloaded, `document.json` (the simplified text), `answer.json`, and `override.json` if you wrote one |
 | `alerts/<hash>/` | The same for an alert, with `alert.json` from WSDOT. The hash leaves out the alert's times, which WSDOT often moves. |
