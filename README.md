@@ -56,7 +56,7 @@ The page also shows ⚠ when the server hasn't read WSDOT's page in 2 hours, or 
 | --- | --- |
 | `published` | The timeline: `horizon` (yesterday through 60 days out), `segments` (`start`, `end`, `status`) covering it with no gaps, `doubts`, `notices` (each with the lines it came from), the weekly `schedule`, and the `page` and `alerts` it was read from |
 | `fetchedAt`, `checkedAt`, `error` | When the server last read WSDOT's page, last tried, and why the last try failed |
-| `live` | WSDOT's latest travel times through the express lanes, in minutes, by direction |
+| `live` | WSDOT's latest travel times in minutes: `northbound` and `southbound` through the express lanes, and `trips`, which compares downtown Seattle to Everett and back through the express lanes with the regular lanes (`express`, `regular`, and `usual` for the regular lanes) |
 | `current` | What it all means when the response was made: `verdict` (`confident`, `checking` or `uncertain`), `scheduled`, `shown` (null unless confident), `next`, `nextText` and `concerns` |
 
 Use `current.shown`, not `current.scheduled`, if you only want a direction when it's safe to trust.
