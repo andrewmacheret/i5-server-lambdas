@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { SOURCES } from '../src/core/models.ts';
-import { alertHash, alertText, isExpressLaneAlert, USER_AGENT, type WsdotAlert, wsdotDate } from '../src/wsdot/alerts.ts';
+import { alertHash, alertLink, alertText, isExpressLaneAlert, USER_AGENT, type WsdotAlert, wsdotDate } from '../src/wsdot/alerts.ts';
 import { httpWsdot, liveReading, type WsdotTravelTime } from '../src/wsdot/sources.ts';
 
 /** Every alert WSDOT had up on Nov. 27, 2026, from the Highway Alerts API */
@@ -105,5 +105,12 @@ describe('the WSDOT client', () => {
     await expect(httpWsdot(code, fakeFetch(503, 'busy')).page()).rejects.toThrow("WSDOT's page returned HTTP 503");
     await expect(httpWsdot(code, fakeFetch(500, 'oops')).alerts()).rejects.toThrow('Highway Alerts returned HTTP 500');
     await expect(httpWsdot(code, fakeFetch(200, { error: 'bad code' })).travelTimes()).rejects.toThrow('something other than a list');
+  });
+});
+
+describe('alertLink', () => {
+  // The map ignores other names, like alertId, and shows an error
+  it("opens the alert on WSDOT's travel map", () => {
+    expect(alertLink(727762)).toBe('https://wsdot.com/travel/real-time/map/?featureid=727762&featuretype=alert');
   });
 });
