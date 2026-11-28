@@ -2,6 +2,8 @@
 
 [![Test and deploy](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/deploy.yml/badge.svg)](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/deploy.yml) [![Canary](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/canary.yml/badge.svg)](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/canary.yml) [![License](https://img.shields.io/badge/license-MIT-lightgray.svg)](https://github.com/andrewmacheret/i5-server-lambdas/blob/main/LICENSE.md)
 
+**See also:** [Mac menu bar app](https://github.com/andrewmacheret/i5-macos-menubar) · [Android widget](https://github.com/andrewmacheret/i5-android) · [Web page](https://github.com/andrewmacheret/i5-client)
+
 The server behind [I-5 Express for the Web](https://github.com/andrewmacheret/i5-client). It reads WSDOT's express lanes page, Highway Alerts and travel time sensors, has two LLMs read each notice, and serves a ready-to-draw timeline of which way Seattle's I-5 express lanes run, plus a live badge:
 
 [![I-5 express lanes status](https://i5.andrewmacheret.com/badge.svg)](https://andrewmacheret.com/projects/i5/)
