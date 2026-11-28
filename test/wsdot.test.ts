@@ -111,6 +111,6 @@ describe('the WSDOT client', () => {
 describe('alertLink', () => {
   // The map ignores other names, like alertId, and shows an error
   it("opens the alert on WSDOT's travel map", () => {
-    expect(alertLink(727762)).toBe('https://wsdot.com/travel/real-time/map/?featureid=727762&featuretype=alert');
+    expect(alertLink(727762)).toBe('https://wsdot.com/Travel/Real-time/Map/?featureid=727762&featuretype=alert');
   });
 });
