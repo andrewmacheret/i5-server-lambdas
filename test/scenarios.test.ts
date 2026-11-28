@@ -1,0 +1,428 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Seattle from '../src/core/seattle.ts';
+import { doubtsAt, statusAt } from '../src/core/timeline.ts';
+import { loadStatus, statusBody } from '../src/lambda/api.ts';
+import { EMAILS_PER_DAY } from '../src/lambda/publish.ts';
+import type { ModelState } from '../src/lambda/state.ts';
+import { getJson, KEYS } from '../src/lambda/store.ts';
+import { ProviderError } from '../src/llm/providers.ts';
+import { resolve } from '../src/timeline/resolve.ts';
+import { alertFixture, approvedAnswer, approvedRead, documentHash, rawPage, seattleTime, stampTime } from './support.ts';
+import { approved, type Behavior, World } from './world.ts';
+
+// What the server does when models fail, disagree or run out, and when WSDOT goes down.
+// Uses the two most recent page versions: Oct. 27, 2026 and the one up now, Nov. 27, 2026.
+
+const MINUTE = 60_000;
+const OLD = 'page-20261027205557';
+const NEW = 'page-20261127230800';
+const ALERT = 'alert-20261127230000-727762';
+const NEW_HASH = documentHash(NEW);
+/** A Tuesday with no holiday near and nothing unusual scheduled */
+const QUIET = seattleTime('2026-12-01T12:00');
+
+const pageHtml = (name: string) => rawPage(name.slice(5));
+
+const overloaded = new ProviderError('overloaded', 'HTTP 503: model is overloaded', 503);
+const only =
+  (models: string[], fail: ProviderError | string): Behavior =>
+  (model, doc, n) =>
+    models.includes(model.id) ? fail : approved(model, doc, n);
+const everyone = (fail: ProviderError | string): Behavior => () => fail;
+
+/** Travel time readings like WSDOT's API gives, with minutes for each direction (0 means no traffic) */
+function travelTimes(at: number, north: number, south: number) {
+  const updated = `/Date(${at}-0800)/`;
+  return [
+    { TravelTimeID: 132, CurrentTime: north, TimeUpdated: updated },
+    { TravelTimeID: 131, CurrentTime: north, TimeUpdated: updated },
+    { TravelTimeID: 39, CurrentTime: south, TimeUpdated: updated },
+    { TravelTimeID: 40, CurrentTime: south, TimeUpdated: updated },
+  ];
+}
+
+/** A world that already read the Oct. 27 page, two hours before `now` */
+async function afterOldPage(now: number, behavior: Behavior = approved) {
+  const w = new World(now - 120 * MINUTE);
+  w.html = pageHtml(OLD);
+  await w.tick();
+  w.emails.splice(0);
+  w.calls.splice(0);
+  w.behavior = behavior;
+  w.html = pageHtml(NEW);
+  return w;
+}
+
+const modelState = (w: World) => getJson<ModelState>(w.store, KEYS.modelState);
+const current = async (w: World, now = w.now) => statusBody(await loadStatus(w.store), now).current;
+
+beforeEach(() => {
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+});
+
+describe('model fallbacks', () => {
+  it("falls back to Flash-Lite while Hydrogen is overloaded, and lets Hydrogen cool down", async () => {
+    const w = await afterOldPage(QUIET, only(['gemini-4-hydrogen'], overloaded));
+    await w.tick(QUIET);
+    expect(w.calls.map((c) => c.model).sort()).toEqual(['gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gpt-oss-120b']);
+    const p = (await w.published())!;
+    expect(p.page).toMatchObject({ hash: NEW_HASH, status: 'answered', models: ['gemini-3.5-flash-lite', 'gpt-oss-120b'] });
+    let h = (await modelState(w))!['gemini-4-hydrogen'];
+    expect(h).toMatchObject({ coolUntil: QUIET + 30 * MINUTE, failures: 1 });
+
+    // A new alert 10 minutes later doesn't even try Hydrogen
+    w.calls.splice(0);
+    w.alerts = [alertFixture(ALERT.slice(6)).alert];
+    await w.tick(QUIET + 10 * MINUTE);
+    expect(w.calls.map((c) => c.model).sort()).toEqual(['gemini-3.5-flash-lite', 'gpt-oss-120b']);
+
+    // After the cooldown it tries again, and the next cooldown is twice as long
+    w.calls.splice(0);
+    w.alerts = [alertFixture('20250810194440-658321').alert];
+    await w.tick(QUIET + 45 * MINUTE);
+    expect(w.calls.map((c) => c.model)).toContain('gemini-4-hydrogen');
+    h = (await modelState(w))!['gemini-4-hydrogen'];
+    expect(h).toMatchObject({ coolUntil: QUIET + 105 * MINUTE, failures: 2 });
+
+    const health = await w.get('/healthcheck');
+    const models = JSON.parse(health.body).checks.find((c: { name: string }) => c.name === 'Models');
+    expect(models).toMatchObject({ ok: true });
+    expect(models.detail).toContain('cooling down: gemini-4-hydrogen');
+
+    // A success resets it
+    w.behavior = approved;
+    w.alerts = [alertFixture('20250707162218-654631').alert];
+    await w.tick(QUIET + 3 * 60 * MINUTE);
+    expect((await modelState(w))!['gemini-4-hydrogen']).toMatchObject({ coolUntil: null, failures: 0 });
+  });
+
+  it('skips a model until Seattle midnight after it hits its daily limit', async () => {
+    const w = await afterOldPage(QUIET, only(['gpt-oss-120b'], new ProviderError('rate-day', 'Rate limit reached: tokens per day (TPD)', 429)));
+    await w.tick(QUIET);
+    expect((await modelState(w))!['gpt-oss-120b'].coolUntil).toBe(seattleTime('2026-12-02T00:00'));
+    expect((await w.published())!.page?.models).toEqual(['gemini-4-hydrogen', 'gpt-oss-20b']);
+  });
+
+  it('skips a model for one run after a per-minute limit', async () => {
+    const w = await afterOldPage(QUIET, only(['gpt-oss-120b'], new ProviderError('rate-minute', 'Rate limit reached: requests per minute', 429)));
+    await w.tick(QUIET);
+    expect((await modelState(w))!['gpt-oss-120b'].coolUntil).toBeNull();
+    expect((await w.published())!.page?.models).toEqual(['gemini-4-hydrogen', 'gpt-oss-20b']);
+  });
+
+  it('stops calling a model once it reaches its daily cap', async () => {
+    const w = await afterOldPage(QUIET);
+    const state: ModelState = {
+      'gemini-4-hydrogen': { day: Seattle.day(QUIET), calls: 10, coolUntil: null, failures: 0, lastError: null },
+    };
+    await w.store.put(KEYS.modelState, JSON.stringify(state));
+    await w.tick(QUIET);
+    expect(w.calls.map((c) => c.model)).not.toContain('gemini-4-hydrogen');
+    expect((await w.published())!.page?.models).toEqual(['gemini-3.5-flash-lite', 'gpt-oss-120b']);
+  });
+
+  it('uses the model list in config/models.json instead of the built-in one', async () => {
+    const w = await afterOldPage(QUIET);
+    const solo = [[{ id: 'test-model', provider: 'gemini', model: 'test-model', dailyCap: 5, timeoutMs: 1000 }]];
+    await w.store.put(KEYS.modelConfig, JSON.stringify(solo));
+    await w.tick(QUIET);
+    expect(w.calls.map((c) => c.model)).toEqual(['test-model']);
+    expect((await w.published())!.page?.models).toEqual(['test-model']);
+  });
+});
+
+describe('two readings that disagree', () => {
+  // Groq reads the Dec. 2 early closing as 10 p.m. instead of 9 p.m.
+  const late = (() => {
+    const a = approvedAnswer(NEW);
+    const c = a.changes.find((x) => x.title.startsWith('Closing early'))!;
+    c.spans = c.spans.map(([s, e]) => [s === '2026-12-02T21:00' ? '2026-12-02T22:00' : s, e]);
+    return JSON.stringify(a);
+  })();
+
+  it('follow the first chain, and warn drivers only where they differ', async () => {
+    const w = await afterOldPage(QUIET, (model, doc, n) => (model.provider === 'groq' && doc === NEW ? late : approved(model, doc, n)));
+    await w.tick(QUIET);
+    const p = (await w.published())!;
+    expect(statusAt(p, seattleTime('2026-12-02T21:30'))).toBe('closed');
+    const doubts = p.doubts.filter((d) => d.source === 'models');
+    expect(doubts).toHaveLength(1);
+    expect(doubts[0]).toMatchObject({
+      start: seattleTime('2026-12-02T21:00'),
+      end: seattleTime('2026-12-02T22:00'),
+      title: 'Two readings of WSDOT disagree',
+    });
+    expect(doubtsAt(p, seattleTime('2026-12-07T21:30')).filter((d) => d.source === 'models')).toEqual([]);
+
+    const body = w.emails.at(-1)!.body;
+    expect(body).toContain('gemini-4-hydrogen and gpt-oss-120b disagree');
+    expect(body).toMatch(/Wed, Dec 2 9:00 PM to Wed, Dec 2 10:00 PM: closed or northbound/);
+  });
+});
+
+describe('a page version no model can read', () => {
+  it('retries every 15 minutes until every model has had 3 tries, then gives up and says so', async () => {
+    const w = await afterOldPage(QUIET, (model, doc, n) => (doc === NEW ? '{"schedule": "not this"}' : approved(model, doc, n)));
+    const oldTimeline = resolve({ now: QUIET, page: approvedRead(OLD), alerts: [] }).segments;
+
+    await w.tick(QUIET);
+    let p = (await w.published())!;
+    expect(p.page).toMatchObject({ hash: NEW_HASH, status: 'pending' });
+    // The Oct. 27 notices still count while the new version is being read. That version lists no usual hours.
+    expect(p.segments).toEqual(oldTimeline);
+    expect(doubtsAt(p, QUIET).map((d) => d.title).sort()).toEqual(["Checking WSDOT's latest update", 'Usual hours not listed']);
+    expect(w.emails).toEqual([]);
+
+    // A tick 5 minutes later is too soon to retry
+    await w.tick(QUIET + 5 * MINUTE);
+    expect(w.calls).toHaveLength(4);
+
+    for (let i = 1; i <= 8; i++) await w.tick(QUIET + i * 15 * MINUTE);
+    expect(w.calls).toHaveLength(12);
+    for (const model of ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gpt-oss-120b', 'gpt-oss-20b']) {
+      expect(w.calls.filter((c) => c.model === model), model).toHaveLength(3);
+    }
+    const file = (await w.answerFile('page', NEW_HASH))!;
+    expect(file.done).toBe(true);
+    expect(file.results.every((r) => r.errors.length > 0)).toBe(true);
+
+    p = (await w.published())!;
+    expect(p.page).toMatchObject({ status: 'failed', models: [] });
+    expect(p.segments).toEqual(oldTimeline);
+    expect(doubtsAt(p, QUIET + 3 * 60 * MINUTE).map((d) => d.title).sort()).toEqual(["Couldn't read WSDOT's latest update", 'Usual hours not listed']);
+    expect(await current(w)).toMatchObject({ verdict: 'uncertain', shown: null });
+
+    expect(w.emails).toHaveLength(1);
+    expect(w.emails[0].subject).toBe("I-5 express lanes: couldn't read WSDOT's update");
+    expect(w.emails[0].body).toContain('gpt-oss-20b, call 3: failed checks');
+
+    const health = JSON.parse((await w.get('/healthcheck')).body);
+    expect(health.checks.find((c: { name: string }) => c.name === 'LLM reading')).toMatchObject({
+      ok: false,
+      detail: `couldn't read page ${NEW_HASH.slice(0, 8)}`,
+    });
+  });
+
+  it('uses a correction written to override.json', async () => {
+    const w = await afterOldPage(QUIET, (model, doc, n) => (doc === NEW ? 'not json' : approved(model, doc, n)));
+    for (let i = 0; i <= 3; i++) await w.tick(QUIET + i * 15 * MINUTE);
+    expect((await w.published())!.page?.status).toBe('failed');
+    w.emails.splice(0);
+
+    await w.store.put(KEYS.override('page', NEW_HASH), JSON.stringify(approvedAnswer(NEW)));
+    await w.settle();
+    const p = (await w.published())!;
+    expect(p.page).toMatchObject({ status: 'answered', models: ['reviewed'] });
+    expect(p.segments).toEqual(resolve({ now: w.now, page: approvedRead(NEW), alerts: [] }).segments);
+    expect(p.doubts.map((d) => d.title).filter((t) => t.includes('latest update') || t === 'Usual hours not listed')).toEqual([]);
+    expect(w.emails).toHaveLength(1);
+    expect(w.emails[0].body).toContain('Using your correction (override.json).');
+  });
+});
+
+describe('every model overloaded', () => {
+  it('shows "checking" on a first read, then gives up after 24 hours', async () => {
+    const w = new World(QUIET);
+    w.html = pageHtml(NEW);
+    w.behavior = everyone(overloaded);
+    await w.tick();
+    let p = (await w.published())!;
+    expect(p.page?.status).toBe('pending');
+    expect(p.doubts.map((d) => d.title)).toEqual(["Checking WSDOT's latest update"]);
+    expect(await current(w)).toMatchObject({ verdict: 'checking', shown: null });
+
+    for (let t = QUIET + 15 * MINUTE; t <= QUIET + 24 * 60 * MINUTE; t += 15 * MINUTE) await w.tick(t);
+    expect((await w.published())!.page?.status).toBe('pending');
+    const calls = w.calls.length;
+    await w.tick(QUIET + 24 * 60 * MINUTE + 15 * MINUTE);
+    expect(w.calls.length).toBe(calls);
+    p = (await w.published())!;
+    expect(p.page?.status).toBe('failed');
+    expect(w.emails.map((e) => e.subject)).toEqual(["I-5 express lanes: couldn't read WSDOT's update"]);
+    // Cooldowns double, so a day of outage costs each model only a handful of calls
+    for (const model of ['gemini-4-hydrogen', 'gpt-oss-120b']) {
+      const n = w.calls.filter((c) => c.model === model).length;
+      expect(n, model).toBeGreaterThan(2);
+      expect(n, model).toBeLessThan(10);
+    }
+  });
+});
+
+describe('emails', () => {
+  it(`stop after ${EMAILS_PER_DAY} a day, and say so in the last one`, async () => {
+    const w = await afterOldPage(QUIET);
+    // WSDOT flips between two versions all day
+    for (let i = 0; i < 20; i++) {
+      w.html = pageHtml(i % 2 ? OLD : NEW);
+      await w.tick(QUIET + i * 15 * MINUTE);
+    }
+    // Reading the Oct. 27 page that morning was the first email of the day
+    expect(w.emails).toHaveLength(EMAILS_PER_DAY - 1);
+    expect((await w.publishState())!.emailsToday).toBe(EMAILS_PER_DAY);
+    expect(w.emails.at(-1)!.body).toContain('This is the last email today.');
+    expect(w.emails.slice(0, -1).some((e) => e.body.includes('last email'))).toBe(false);
+    expect(w.calls).toHaveLength(2);
+
+    w.html = pageHtml(NEW);
+    await w.tick(seattleTime('2026-12-02T08:00'));
+    w.html = pageHtml(OLD);
+    await w.tick(seattleTime('2026-12-02T08:15'));
+    expect(w.emails).toHaveLength(EMAILS_PER_DAY + 1);
+  });
+});
+
+describe('WSDOT outages', () => {
+  it("keeps the last timeline when WSDOT's page is down, and warns once it's 2 hours old", async () => {
+    const w = await afterOldPage(QUIET);
+    w.travelTimes = travelTimes(QUIET, 18, 0);
+    await w.tick(QUIET);
+    const before = (await w.published())!;
+    expect((await w.get('/healthcheck')).statusCode).toBe(200);
+
+    w.pageError = "WSDOT's page returned HTTP 503";
+    await w.tick(QUIET + 15 * MINUTE);
+    expect((await w.published())!.segments).toEqual(before.segments);
+    const health = await w.get('/healthcheck');
+    expect(health.statusCode).toBe(503);
+    expect(JSON.parse(health.body).checks.find((c: { name: string }) => c.name === "WSDOT's page")).toMatchObject({
+      ok: false,
+      detail: "WSDOT's page returned HTTP 503",
+    });
+    expect((await current(w, QUIET + 100 * MINUTE)).concerns).toEqual([]);
+    const late = await current(w, QUIET + 130 * MINUTE);
+    expect(late.verdict).toBe('uncertain');
+    expect(late.concerns[0].title).toBe('Data is 2h 10m old');
+    expect(late.concerns[0].detail).toContain("WSDOT's page returned HTTP 503");
+  });
+
+  it("saves a page that's lost its usual parts, instead of reading it", async () => {
+    const w = await afterOldPage(QUIET);
+    w.html = '<html><body><h1>We moved!</h1></body></html>';
+    await w.tick(QUIET);
+    expect(await w.store.get('unreadable.html')).toContain('We moved!');
+    expect(w.calls).toEqual([]);
+    expect((await w.active())!.page?.hash).toBe(documentHash(OLD));
+  });
+});
+
+describe("WSDOT's travel time sensors", () => {
+  const at = seattleTime('2026-12-01T15:00'); // should be northbound
+
+  it('agree with the timeline', async () => {
+    const w = await afterOldPage(at);
+    w.travelTimes = travelTimes(at, 18, 0);
+    await w.tick(at);
+    expect(await current(w)).toMatchObject({ verdict: 'confident', shown: 'northbound', concerns: [] });
+  });
+
+  it('show the other direction', async () => {
+    const w = await afterOldPage(at);
+    w.travelTimes = travelTimes(at, 0, 22);
+    await w.tick(at);
+    const c = await current(w);
+    expect(c.verdict).toBe('uncertain');
+    expect(c.concerns.map((x: { title: string }) => x.title)).toEqual(["WSDOT's sensors show southbound traffic"]);
+  });
+
+  it('measure nothing while the lanes should be open', async () => {
+    const w = await afterOldPage(at);
+    w.travelTimes = travelTimes(at, 0, 0);
+    await w.tick(at);
+    expect((await current(w)).concerns.map((x: { title: string }) => x.title)).toEqual(['No traffic measured']);
+  });
+
+  it('are ignored for half an hour after a switch', async () => {
+    const switched = seattleTime('2026-12-01T11:20'); // southbound until 11, northbound from 11:15
+    const w = await afterOldPage(switched);
+    w.travelTimes = travelTimes(switched, 0, 22);
+    await w.tick(switched);
+    expect(await current(w)).toMatchObject({ verdict: 'confident', shown: 'northbound' });
+  });
+
+  it('keep a day of readings', async () => {
+    const w = await afterOldPage(at);
+    for (let i = 0; i < 3; i++) {
+      w.travelTimes = travelTimes(at + i * 15 * MINUTE, 18, 0);
+      await w.tick(at + i * 15 * MINUTE);
+    }
+    await w.tick(at + 40 * MINUTE); // same reading again
+    const history = await getJson<unknown[]>(w.store, KEYS.sensorHistory('2026-12-01'));
+    expect(history).toHaveLength(3);
+  });
+});
+
+describe('the API', () => {
+  let w: World;
+  beforeEach(async () => {
+    w = await afterOldPage(QUIET);
+    w.travelTimes = travelTimes(QUIET, 18, 0);
+    await w.tick(QUIET);
+  });
+
+  it.each(['/status', '/healthcheck', '/badge.svg', '/icon.svg', '/nope'])('%s is open to any site and kept out of search results', async (path) => {
+    const res = await w.get(path);
+    expect(res.headers['Access-Control-Allow-Origin']).toBe('*');
+    expect(res.headers['X-Robots-Tag']).toBe('noindex');
+  });
+
+  it('redirects / to the page', async () => {
+    const res = await w.get('/');
+    expect(res.statusCode).toBe(302);
+    expect(res.headers.Location).toBe('https://andrewmacheret.com/projects/i5/');
+  });
+
+  it('serves /status with the timeline and what it means right now', async () => {
+    const res = await w.get('/status');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['Cache-Control']).toBe('public, max-age=60');
+    const body = JSON.parse(res.body);
+    expect(body.published.page.hash).toBe(NEW_HASH);
+    expect(body.current).toMatchObject({ verdict: 'confident', shown: 'northbound', nextText: 'Closes at 11:00 PM' });
+    expect(body.live).toMatchObject({ northbound: 18, southbound: 0 });
+  });
+
+  it('serves /healthcheck uncached', async () => {
+    const res = await w.get('/healthcheck');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['Cache-Control']).toBe('no-store');
+    const body = JSON.parse(res.body);
+    expect(body.status).toBe('ok');
+    expect(body.checks.map((c: { name: string }) => c.name)).toEqual([
+      'Refresh schedule',
+      "WSDOT's page",
+      'WSDOT alerts',
+      'WSDOT travel times',
+      'Timeline',
+      'LLM reading',
+      'Models',
+    ]);
+  });
+
+  it('serves badges with an ETag, and 304 when nothing changed', async () => {
+    const res = await w.get('/badge.svg');
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['Content-Type']).toBe('image/svg+xml; charset=utf-8');
+    expect(res.body).toContain('aria-label="I-5 express lanes: northbound until 11 PM"');
+    const again = await w.get('/badge.svg', { 'if-none-match': res.headers.ETag });
+    expect(again.statusCode).toBe(304);
+    expect(again.body).toBe('');
+    const square = await w.get('/badge.svg', {}, { style: 'flat-square', label: 'I-5', time: 'false' });
+    expect(square.headers.ETag).not.toBe(res.headers.ETag);
+  });
+
+  it('serves icons in sizes from 12 to 256', async () => {
+    expect((await w.get('/icon.svg', {}, { size: '1000' })).body).toContain('height="256"');
+    expect((await w.get('/icon.svg', {}, { size: '1' })).body).toContain('height="12"');
+  });
+
+  it('answers preflights and refuses writes', async () => {
+    const pre = (await w.api({ rawPath: '/status', requestContext: { http: { method: 'OPTIONS' } } })) as { statusCode: number };
+    expect(pre.statusCode).toBe(204);
+    const post = (await w.api({ rawPath: '/status', requestContext: { http: { method: 'POST' } } })) as { statusCode: number };
+    expect(post.statusCode).toBe(405);
+  });
+
+  it('serves 404 for anything else', async () => {
+    expect((await w.get('/nope')).statusCode).toBe(404);
+  });
+});

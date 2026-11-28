@@ -1,0 +1,13 @@
+{
+  "fetchedAt": 1751905338000,
+  "source": "Wayback Machine copy of WSDOT's alerts RSS feed, 20250707162218",
+  "alert": {
+    "AlertID": 654631,
+    "EventCategory": "Construction",
+    "HeadlineDescription": "From 11 p.m. Friday, July 11 to 6 a.m. Saturday, July 12, all lanes of southbound I-5 between Stewart Street and Spring Street in downtown Seattle (milepost 167-165) will close for tunnel maintenance under the Convention Center. The Mercer Street and Yale Avenue/Howell Street on-ramps, as well as the off-ramps to Union Street and James Street will be closed. Lanes and ramps will begin to close as early as 10 p.m. The detour is the I-5 express lanes, which will be southbound during the closure.",
+    "ExtendedDescription": "",
+    "StartTime": null,
+    "EndTime": null,
+    "Priority": "High"
+  }
+}

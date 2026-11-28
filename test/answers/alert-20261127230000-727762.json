@@ -1,0 +1,56 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "other",
+   "title": "Reduced to two lanes at night",
+   "spans": [
+    [
+     "2026-11-30T19:00",
+     "2026-12-01T05:00"
+    ],
+    [
+     "2026-12-01T19:00",
+     "2026-12-02T05:00"
+    ],
+    [
+     "2026-12-02T19:00",
+     "2026-12-03T05:00"
+    ],
+    [
+     "2026-12-03T19:00",
+     "2026-12-04T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    1,
+    3
+   ],
+   "note": ""
+  },
+  {
+   "kind": "closed",
+   "title": "Closing early at 9 p.m.",
+   "spans": [
+    [
+     "2026-11-30T21:00",
+     "2026-12-01T05:00"
+    ],
+    [
+     "2026-12-02T21:00",
+     "2026-12-03T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    2
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [],
+ "problems": []
+}

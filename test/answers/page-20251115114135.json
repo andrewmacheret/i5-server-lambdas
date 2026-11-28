@@ -1,0 +1,78 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Closing early at 9 p.m.",
+   "spans": [
+    [
+     "2025-11-04T21:00",
+     "2025-11-05T05:00"
+    ],
+    [
+     "2025-11-10T21:00",
+     "2025-11-11T05:00"
+    ],
+    [
+     "2025-11-12T21:00",
+     "2025-11-13T05:00"
+    ],
+    [
+     "2025-11-17T21:00",
+     "2025-11-18T05:00"
+    ],
+    [
+     "2025-11-18T21:00",
+     "2025-11-19T05:00"
+    ],
+    [
+     "2025-11-19T21:00",
+     "2025-11-20T05:00"
+    ],
+    [
+     "2025-11-20T21:00",
+     "2025-11-21T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": "Nov. 18-20 expanded into individual nightly spans."
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  16
+ ],
+ "problems": []
+}

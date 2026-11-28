@@ -1,0 +1,37 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [],
+ "ignored": [
+  2,
+  3,
+  14,
+  15,
+  16
+ ],
+ "problems": []
+}

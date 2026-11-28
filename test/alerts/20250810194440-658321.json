@@ -1,0 +1,13 @@
+{
+  "fetchedAt": 1754855080000,
+  "source": "Wayback Machine copy of WSDOT's alerts RSS feed, 20250810194440",
+  "alert": {
+    "AlertID": 658321,
+    "EventCategory": "Construction",
+    "HeadlineDescription": "The northbound express lanes will be reduced to two lanes nightly from 11 p.m. Sunday, Aug. 10, to 5 a.m. Thursday, Aug. 14, for drainage work.",
+    "ExtendedDescription": "",
+    "StartTime": null,
+    "EndTime": null,
+    "Priority": "Medium"
+  }
+}

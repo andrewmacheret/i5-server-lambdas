@@ -1,0 +1,70 @@
+{
+ "document": "page-20220601011521",
+ "model": "gemini-3.5-flash-lite",
+ "errors": [
+  "line 17 is in no entry and not ignored: \"On Monday, May 30, the I-5 Express Lanes will operate on normal weekend hours due to Memorial Day.\""
+ ],
+ "answer": {
+  "schedule": {
+   "weekday": [
+    {
+     "direction": "southbound",
+     "start": "05:00",
+     "end": "11:00"
+    },
+    {
+     "direction": "northbound",
+     "start": "11:15",
+     "end": "23:00"
+    }
+   ],
+   "weekend": [
+    {
+     "direction": "southbound",
+     "start": "08:00",
+     "end": "13:30"
+    },
+    {
+     "direction": "northbound",
+     "start": "13:45",
+     "end": "23:00"
+    }
+   ]
+  },
+  "changes": [
+   {
+    "kind": "closed",
+    "title": "Early closure for weekend project",
+    "spans": [
+     [
+      "2022-06-03T19:30",
+      "2022-06-06T05:00"
+     ]
+    ],
+    "start_certainty": "exact",
+    "end_certainty": "exact",
+    "lines": [
+     14,
+     15
+    ],
+    "note": "Remains closed through the weekend until normal Monday schedule starts."
+   }
+  ],
+  "ignored": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   8,
+   9,
+   12,
+   13,
+   16,
+   18
+  ],
+  "problems": [
+   "Memorial Day on Monday, May 30, 2022 has already passed at fetch time, but is listed in the active page text."
+  ]
+ }
+}

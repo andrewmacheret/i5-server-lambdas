@@ -1,0 +1,31 @@
+# Express lanes
+Find schedule information and view a map of the I-5 Express Lanes.
+The I-5 express lanes help traffic flow during busy travel times. These lanes move in the direction that will relieve the most congestion and are on a typical daily schedule that changes on weekends and occasionally for major events.
+
+## I-5 express lanes schedule
+
+### Monday-Friday
+- Southbound - 5 a.m. to 11 a.m.
+- Northbound - 11:15 a.m. to 11 p.m.
+- Closed: 11 p.m. - 5 a.m.
+
+### Saturday & Sunday
+- Southbound - 8 a.m. to 1:30 p.m.
+- Northbound - 1:45 to 11 p.m.
+- Closed: 11 p.m. - 8 a.m.
+
+## Special events schedule
+
+### Express lanes reduced, then close early Saturday night, June 27
+The I-5 express lanes will reduce to two lanes at 7 p.m. Saturday, June 27, then close at 9 p.m. that night. The lanes will open southbound at 8 a.m. Sunday, June 28.
+
+### Express lanes reverse to southbound ahead of normal weekday closing July 7-9
+The I-5 express lanes will reverse from the northbound orientation to southbound beginning at 9 p.m. until 11 p.m. nightly on the above mentioned dates. The lanes will reopen and follow the normal weekday operation schedule each of the following mornings.
+
+### Express lanes close at midnight for Fourth of July holiday
+The I-5 express lanes will close at midnight on July 4th to facilitate traffic leaving downtown Seattle as part of the Fourth of July firework celebrations. The lanes will reopen on their normal weekend operation schedule the following morning.
+
+### Express lanes return to northbound-only 24 hours a day July 10
+The I-5 express lanes will remain in the northbound direction around-the-clock, beginning Friday night, July 10 until the end of 2026. This is to facilitate the upcoming lane reductions on northbound I-5 as part of the Revive I-5 project. Southbound I-5 travelers should also prepare for additional delays and congestion due to the express lanes remaining northbound.
+
+## I-5 express lanes map

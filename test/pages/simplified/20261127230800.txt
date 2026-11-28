@@ -1,0 +1,42 @@
+# Express lanes
+Find schedule information and view a map of the I-5 Express Lanes.
+The I-5 express lanes help traffic flow during busy travel times. These lanes move in the direction that will relieve the most congestion and are on a typical daily schedule that changes on weekends and occasionally for major events.
+
+## I-5 express lanes schedule
+
+### Monday-Friday
+- Southbound - 5 a.m. to 11 a.m.
+- Northbound - 11:15 a.m. to 11 p.m.
+- Closed: 11 p.m. - 5 a.m.
+
+### Saturday & Sunday
+- Southbound - 8 a.m. to 1:30 p.m.
+- Northbound - 1:45 to 11 p.m.
+- Closed: 11 p.m. - 8 a.m.
+
+## Special events schedule
+
+### Weekend-long full express lanes closure, Dec. 4-7
+The express lanes will close as early as 11 p.m. Friday, Dec. 4 to 4 a.m. Monday, Dec. 7 so crews working on the Revive I-5: Ship Canal Bridge Preservation project can access the underside of the bridge to complete drainage upgrades. Visit the [project page](/construction-planning/search-projects/revive-i-5-ship-canal-bridge-preservation) for more details.
+
+### Express lanes closing early
+The I-5 express lanes will close at 9 p.m., two hours earlier than normal, on the dates listed below. The lanes will reopen and follow the normal weekday operation schedule each of the following mornings.
+- Tuesday, Nov. 24
+- Monday, Nov. 30
+- Wednesday, Dec. 2
+- Monday, Dec. 7
+- Tuesday, Dec. 8
+- Wednesday, Dec. 9
+- Monday, Dec. 14
+- Tuesday, Dec. 15
+- Wednesday, Dec. 16
+- Thursday, Dec. 17
+- Monday, Dec. 21
+- Wednesday, Dec. 23
+- Monday, Dec. 28
+- Wednesday, Dec. 30
+- Monday, Jan. 4
+- Wednesday, Jan. 6
+
+## I-5 express lanes map
+[See a higher resolution version of the express lanes map.](/sites/default/files/2021-10/i-5-express-lanes-map.jpg)

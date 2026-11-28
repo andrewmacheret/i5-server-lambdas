@@ -1,0 +1,33 @@
+{
+  "fetchedAt": 1795820400000,
+  "source": "WSDOT Highway Alerts API, 2026-11-27",
+  "alert": {
+    "AlertID": 727762,
+    "County": null,
+    "EndRoadwayLocation": {
+      "Description": null,
+      "Direction": "N",
+      "Latitude": 47.704320675,
+      "Longitude": -122.3295053,
+      "MilePost": 172.49,
+      "RoadName": "005"
+    },
+    "EndTime": "/Date(1796389200000-0800)/",
+    "EventCategory": "Construction",
+    "EventStatus": "Open",
+    "ExtendedDescription": "",
+    "HeadlineDescription": "Between Monday, Nov. 30, and Thursday, Dec. 3, the I-5 express lanes will be reduced to two lanes across the Ship Canal Bridge beginning at 7 p.m. each night for drainage improvements. \r\n\r\nThe express lanes will close at 9 p.m., two hours earlier than normal, on Monday, Nov. 30, and Wednesday, Dec. 2. \r\n\r\nThe express lanes will reopen southbound at their regularly scheduled time of 5 a.m. each morning.",
+    "LastUpdatedTime": "/Date(1795645551643-0800)/",
+    "Priority": "Medium",
+    "Region": "Northwest",
+    "StartRoadwayLocation": {
+      "Description": null,
+      "Direction": "N",
+      "Latitude": 47.603437776,
+      "Longitude": -122.326511814,
+      "MilePost": 165.29,
+      "RoadName": "005"
+    },
+    "StartTime": "/Date(1795644900000-0800)/"
+  }
+}

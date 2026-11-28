@@ -1,0 +1,129 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "other",
+   "title": "Reduced to two lanes",
+   "spans": [
+    [
+     "2026-06-27T19:00",
+     "2026-06-27T21:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  },
+  {
+   "kind": "closed",
+   "title": "Closed early Saturday night",
+   "spans": [
+    [
+     "2026-06-27T21:00",
+     "2026-06-28T08:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  },
+  {
+   "kind": "southbound",
+   "title": "Reverse to southbound at night",
+   "spans": [
+    [
+     "2026-07-07T21:00",
+     "2026-07-07T23:00"
+    ],
+    [
+     "2026-07-08T21:00",
+     "2026-07-08T23:00"
+    ],
+    [
+     "2026-07-09T21:00",
+     "2026-07-09T23:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": ""
+  },
+  {
+   "kind": "northbound",
+   "title": "Open until midnight for the Fourth of July",
+   "spans": [
+    [
+     "2026-07-04T23:00",
+     "2026-07-05T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    18,
+    19
+   ],
+   "note": "Saturdays close at 11 p.m., so closing at midnight keeps the lanes northbound an hour longer."
+  },
+  {
+   "kind": "northbound",
+   "title": "Northbound around the clock",
+   "spans": [
+    [
+     "2026-07-10T23:00",
+     "2027-01-01T00:00"
+    ]
+   ],
+   "start_certainty": "approximate",
+   "end_certainty": "unknown",
+   "lines": [
+    20,
+    21
+   ],
+   "note": "\"Friday night\" read as the regular 11 p.m. close. \"Until the end of 2026\" could run longer."
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  22
+ ],
+ "problems": []
+}

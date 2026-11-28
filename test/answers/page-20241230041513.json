@@ -1,0 +1,73 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "weekend_schedule",
+   "title": "Weekend hours for New Year's Day",
+   "spans": [
+    [
+     "2025-01-01T00:00",
+     "2025-01-02T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15,
+    16
+   ],
+   "note": ""
+  },
+  {
+   "kind": "northbound",
+   "title": "Northbound open overnight for New Year's Eve",
+   "spans": [
+    [
+     "2024-12-31T23:00",
+     "2025-01-01T08:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    17,
+    18,
+    19
+   ],
+   "note": "Extends the normal schedule where northbound closes at 23:00 on Tuesday (Dec 31) until the normal morning opening time."
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  20
+ ],
+ "problems": []
+}

@@ -1,0 +1,39 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound express lanes 24/7",
+   "spans": [
+    [
+     "2025-08-10T12:44",
+     "2025-08-15T23:59"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    1
+   ],
+   "note": "In effect when fetched. Ends Friday, Aug. 15 at 11:59 p.m."
+  },
+  {
+   "kind": "other",
+   "title": "Lane and speed reductions",
+   "spans": [
+    [
+     "2025-08-10T12:44",
+     "2025-08-15T23:59"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    1
+   ],
+   "note": "General highway construction restrictions."
+  }
+ ],
+ "ignored": [],
+ "problems": []
+}

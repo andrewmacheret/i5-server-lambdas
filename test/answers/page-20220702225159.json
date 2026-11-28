@@ -1,0 +1,126 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound only this weekend",
+   "spans": [
+    [
+     "2022-07-02T08:00",
+     "2022-07-02T23:00"
+    ],
+    [
+     "2022-07-03T08:00",
+     "2022-07-03T23:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  },
+  {
+   "kind": "weekend_schedule",
+   "title": "Weekend hours for 4th of July",
+   "spans": [
+    [
+     "2022-07-04T00:00",
+     "2022-07-05T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": ""
+  },
+  {
+   "kind": "northbound",
+   "title": "Open until midnight for the 4th of July",
+   "spans": [
+    [
+     "2022-07-04T23:00",
+     "2022-07-05T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": "Closing at midnight keeps the lanes open an hour past the usual 11 p.m. close."
+  },
+  {
+   "kind": "closed",
+   "title": "Closing early at 8 p.m.",
+   "spans": [
+    [
+     "2022-07-06T20:00",
+     "2022-07-07T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    18,
+    19
+   ],
+   "note": ""
+  },
+  {
+   "kind": "unclear",
+   "title": "Maybe closed until 6 p.m.",
+   "spans": [
+    [
+     "2022-07-06T05:00",
+     "2022-07-06T18:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    18
+   ],
+   "note": "The heading says the lanes stay closed until 6 p.m., but the text only gives the 8 p.m. closing."
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  20
+ ],
+ "problems": [
+  "Line 18 says 'remain closed until 6 p.m.' but line 19 says they close at 8 p.m. on Wednesday, July 6, which conflicts with a daytime closure."
+ ]
+}

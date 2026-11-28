@@ -1,0 +1,56 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound overnight",
+   "spans": [
+    [
+     "2022-10-20T23:00",
+     "2022-10-21T04:45"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  4,
+  13,
+  16
+ ],
+ "problems": []
+}

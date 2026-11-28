@@ -1,0 +1,32 @@
+{
+  "name": "i5-server-lambdas",
+  "description": "The server behind I-5 Express: reads WSDOT's express lanes page, alerts and sensors, has LLMs read the notices, and serves the result",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/andrewmacheret/i5-server-lambdas.git"
+  },
+  "author": "Andrew Macheret <andrew.macheret@gmail.com>",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "esbuild src/lambda/api.ts src/lambda/interpret.ts src/lambda/publish.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --outdir=dist --out-extension:.js=.mjs",
+    "api": "node scripts/local-api.ts",
+    "eval": "node scripts/eval.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-s3": "^3.1177.0",
+    "@aws-sdk/client-sns": "^3.1177.0",
+    "@aws-sdk/client-ssm": "^3.1177.0",
+    "@types/node": "^26.6.7",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.1"
+  }
+}

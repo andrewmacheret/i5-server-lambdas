@@ -1,0 +1,122 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Closing early at 8 p.m. for Seneca project",
+   "spans": [
+    [
+     "2021-11-29T20:00",
+     "2021-11-30T05:00"
+    ],
+    [
+     "2021-12-01T20:00",
+     "2021-12-02T05:00"
+    ],
+    [
+     "2021-12-02T20:00",
+     "2021-12-03T05:00"
+    ],
+    [
+     "2021-12-07T20:00",
+     "2021-12-08T05:00"
+    ],
+    [
+     "2021-12-08T20:00",
+     "2021-12-09T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  },
+  {
+   "kind": "weekend_schedule",
+   "title": "Weekend hours for Thanksgiving",
+   "spans": [
+    [
+     "2021-11-25T00:00",
+     "2021-11-27T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": " Thanksgiving dates occurred in the past relative to fetch date, but kept as listed."
+  },
+  {
+   "kind": "closed",
+   "title": "Closed until 10 a.m. for the Seattle Marathon",
+   "spans": [
+    [
+     "2021-11-28T08:00",
+     "2021-11-28T10:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    18,
+    19
+   ],
+   "note": "Sundays normally open at 8 a.m., so the lanes stay closed until the 10 a.m. opening."
+  },
+  {
+   "kind": "southbound",
+   "title": "Delayed southbound opening for Seattle Marathon",
+   "spans": [
+    [
+     "2021-11-28T10:00",
+     "2021-11-28T13:30"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    18,
+    19
+   ],
+   "note": "Normal weekend hours apply after opening, so regular southbound ends at 13:30."
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  13,
+  20
+ ],
+ "problems": []
+}

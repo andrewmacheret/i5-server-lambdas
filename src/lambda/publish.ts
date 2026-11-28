@@ -1,0 +1,138 @@
+import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
+import { type Published, SOURCES } from '../core/models.ts';
+import * as Seattle from '../core/seattle.ts';
+import { type Answer, checkAnswer, type Document } from '../llm/answer.ts';
+import { DEFAULT_CHAINS } from '../llm/models.ts';
+import type { ModelConfig } from '../llm/providers.ts';
+import { type ReadDocument, resolve } from '../timeline/resolve.ts';
+import { alertLink } from '../wsdot/alerts.ts';
+import { composeEmail, type DocumentReport } from './email.ts';
+import { GIVE_UP_AFTER } from './refresh.ts';
+import { type ActiveState, type AnswerFile, EMPTY_PUBLISH, passing, type PublishState } from './state.ts';
+import { getJson, KEYS, putJson, S3Store, type Store } from './store.ts';
+
+// Runs when active.json, an answer.json or an override.json is written. Works out the timeline,
+// saves published.json for the API, and emails Andrew when something changed for drivers.
+
+/** Emails a day, so a page that keeps changing can't flood the inbox */
+export const EMAILS_PER_DAY = 12;
+
+export type Send = (subject: string, body: string) => Promise<void>;
+
+interface Loaded {
+  read: ReadDocument;
+  report: DocumentReport;
+}
+
+async function load(
+  store: Store,
+  kind: 'page' | 'alert',
+  hash: string,
+  firstSeen: number,
+  now: number,
+  chains: ModelConfig[][],
+  window?: { start: number | null; end: number | null },
+  alertId?: number,
+): Promise<Loaded | null> {
+  const doc = await getJson<Document>(store, KEYS.document(kind, hash));
+  if (!doc) return null;
+  const file = await getJson<AnswerFile>(store, KEYS.answer(kind, hash));
+  const override = await getJson<Answer>(store, KEYS.override(kind, hash));
+  const good = passing(file).sort((a, b) => a.chain - b.chain || a.at - b.at);
+  // One answer per chain: the first that passed
+  const answers = override
+    ? [{ model: 'reviewed', answer: override }]
+    : good.filter((r, i) => good.findIndex((o) => o.chain === r.chain) === i).map((r) => ({ model: r.model, answer: r.answer! }));
+  const status: ReadDocument['status'] = answers.length ? 'answered' : file?.done || now - firstSeen > GIVE_UP_AFTER ? 'failed' : 'pending';
+  const read: ReadDocument = {
+    kind,
+    hash,
+    firstSeen,
+    link: kind === 'page' ? SOURCES.expressLanes : alertLink(alertId ?? doc.alert?.id ?? 0),
+    text: doc.text,
+    status,
+    answers,
+    window,
+  };
+  return {
+    read,
+    report: {
+      doc,
+      read,
+      file,
+      override: override ? { answer: override, ...checkAnswer(doc, override) } : null,
+      chains: chains.map((c) => c.map((m) => m.id)),
+    },
+  };
+}
+
+export async function publish(store: Store, send: Send, now: number): Promise<Published | null> {
+  const active = await getJson<ActiveState>(store, KEYS.active);
+  if (!active) return null;
+  const chains = (await getJson<ModelConfig[][]>(store, KEYS.modelConfig)) ?? DEFAULT_CHAINS;
+  const state: PublishState = { ...EMPTY_PUBLISH, ...(await getJson<PublishState>(store, KEYS.publishState)) };
+  const before = await getJson<Published>(store, KEYS.published);
+
+  const page = active.page ? await load(store, 'page', active.page.hash, active.page.firstSeen, now, chains) : null;
+  let previous: Loaded | null = null;
+  if (page && !page.read.answers.length && state.noticePage && state.noticePage !== page.read.hash) {
+    const doc = await getJson<Document>(store, KEYS.document('page', state.noticePage));
+    if (doc) previous = await load(store, 'page', state.noticePage, doc.fetchedAt, now, chains);
+  }
+  const alerts: Loaded[] = [];
+  for (const a of active.alerts) {
+    const loaded = await load(store, 'alert', a.hash, a.firstSeen, now, chains, { start: a.start, end: a.end }, a.id);
+    if (loaded) alerts.push(loaded);
+  }
+
+  const published = resolve({
+    now,
+    page: page?.read ?? null,
+    previousPage: previous?.read ?? null,
+    alerts: alerts.map((a) => a.read),
+  });
+  await putJson(store, KEYS.published, published);
+  if (page?.read.answers.length) state.noticePage = page.read.hash;
+
+  // Email when the timeline changes, or the first time a document is answered, fails or is overridden
+  const events = [page, ...alerts]
+    .filter((d): d is Loaded => d !== null && d.read.status !== 'pending')
+    .map((d) => ({ d, key: `${d.read.hash}:${d.read.status}:${d.read.answers.map((a) => a.model).join(',')}` }));
+  const fresh = events.filter((e) => !state.emailed.includes(e.key));
+  const email = composeEmail({
+    before,
+    after: published,
+    now,
+    documents: fresh.map((e) => e.d.report),
+    bucket: process.env.STATE_BUCKET ?? 'andrewmacheret-i5',
+  });
+  if (email) {
+    const today = Seattle.day(now);
+    if (state.emailDay !== today) Object.assign(state, { emailDay: today, emailsToday: 0 });
+    if (state.emailsToday < EMAILS_PER_DAY) {
+      state.emailsToday++;
+      const last = state.emailsToday === EMAILS_PER_DAY;
+      await send(email.subject, last ? `${email.body}\n\nThis is the last email today. More changes will still publish.\n` : email.body);
+    }
+  }
+  state.emailed = [...state.emailed, ...fresh.map((e) => e.key)].slice(-200);
+  await putJson(store, KEYS.publishState, state);
+  return published;
+}
+
+export function createHandler(store: Store, send: Send, clock: () => number = Date.now) {
+  return async () => {
+    const published = await publish(store, send, clock());
+    if (published) {
+      console.log(JSON.stringify({ segments: published.segments.length, doubts: published.doubts.length, page: published.page?.status }));
+    }
+  };
+}
+
+const sns = new SNSClient({});
+
+export const snsSend: Send = async (subject, body) => {
+  await sns.send(new PublishCommand({ TopicArn: process.env.REVIEW_TOPIC_ARN, Subject: subject.slice(0, 99), Message: body }));
+};
+
+export const handler = createHandler(new S3Store(process.env.STATE_BUCKET ?? ''), snsSend);

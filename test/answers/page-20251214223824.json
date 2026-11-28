@@ -1,0 +1,82 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Closing early at 9 p.m.",
+   "spans": [
+    [
+     "2025-12-09T21:00",
+     "2025-12-10T05:00"
+    ],
+    [
+     "2025-12-11T21:00",
+     "2025-12-12T05:00"
+    ],
+    [
+     "2025-12-15T21:00",
+     "2025-12-16T05:00"
+    ],
+    [
+     "2025-12-17T21:00",
+     "2025-12-18T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  },
+  {
+   "kind": "weekend_schedule",
+   "title": "Weekend hours for Christmas Day",
+   "spans": [
+    [
+     "2025-12-25T00:00",
+     "2025-12-26T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  18
+ ],
+ "problems": []
+}

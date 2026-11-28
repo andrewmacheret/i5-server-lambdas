@@ -1,0 +1,31 @@
+# Express lanes
+Find schedule information and view a map of the I-5 Express Lanes.
+The I-5 Express Lanes help traffic flow during busy travel times. These lanes move in the direction that will relieve the most congestion and are on a typical daily schedule that changes on weekends and occasionally for major events.
+
+## I-5 Express Lanes schedule
+
+### Monday-Friday
+- Southbound - 5 a.m. to 11 a.m.
+- Northbound - 11:15 a.m. to 11 p.m.
+- Closed: 11 p.m. - 5 a.m.
+
+### Saturday & Sunday
+- Southbound - 8 a.m. to 1:30 p.m.
+- Northbound - 1:45 p.m. to 11 p.m.
+- Closed: 11 p.m. - 8 a.m.
+
+## Special events schedule
+
+### **Express Lanes open southbound overnight**
+The I-5 Express Lanes will switch back to and remain open in the southbound direction at 9 p.m. on the date noted below to provide access for traffic passing through Seattle during a planned overnight closure of the southbound I-5 mainlines. They will resume their normal weekend schedule by 8 a.m. the following morning.
+July 28
+
+### **Express Lanes open northbound overnight**
+The I-5 Express Lanes will remain open in the northbound direction overnight on the date noted below to facilitate roadwork happening on the northbound I-5 mainlines. They will resume their normal weekend schedule by 8 a.m. the following morning.
+July 29
+
+### Express Lanes open late; northbound access only
+The I-5 Express Lanes will only open for northbound traffic on the below mentioned date (at their regular weekend schedule time) due to planned bridge maintenance work happening in the morning. Southbound drivers will need to use the I-5 mainlines.
+August 5
+
+## I-5 Express Lanes map

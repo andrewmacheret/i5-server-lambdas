@@ -1,0 +1,23 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "other",
+   "title": "Mercer Street on-ramp lane closure",
+   "spans": [
+    [
+     "2019-05-08T23:00",
+     "2019-05-09T04:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    1
+   ],
+   "note": "Only a single ramp lane is closed, not the express lanes themselves."
+  }
+ ],
+ "ignored": [],
+ "problems": []
+}

@@ -1,0 +1,38 @@
+{
+ "document": "page-20260503071245",
+ "model": "gemini-3.5-flash-lite",
+ "errors": [
+  "change 1 (\"Northbound around the clock\"): start 2025-01-10T00:00 is more than a year from the fetch date"
+ ],
+ "answer": {
+  "schedule": null,
+  "changes": [
+   {
+    "kind": "northbound",
+    "title": "Northbound around the clock",
+    "spans": [
+     [
+      "2025-01-10T00:00",
+      "2026-06-01T00:00"
+     ]
+    ],
+    "start_certainty": "approximate",
+    "end_certainty": "unknown",
+    "lines": [
+     4,
+     5
+    ],
+    "note": "Friday night Jan 9 starts on Saturday Jan 10; until June means June 1st at the earliest."
+   }
+  ],
+  "ignored": [
+   1,
+   2,
+   3,
+   6
+  ],
+  "problems": [
+   "The page has no regular weekly schedule."
+  ]
+ }
+}

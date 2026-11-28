@@ -1,0 +1,33 @@
+# Express lanes
+Find schedule information and view a map of the I-5 Express Lanes.
+The I-5 Express Lanes help traffic flow during busy travel times. These lanes move in the direction that will relieve the most congestion and are on a typical daily schedule that changes on weekends and occasionally for major events.
+
+## I-5 Express Lanes schedule
+
+### Monday-Friday
+- Southbound - 5 a.m. to 11 a.m.
+- Northbound - 11:15 a.m. to 11 p.m.
+- Closed: 11 p.m. - 5 a.m.
+
+### Saturday & Sunday
+- Southbound - 8 a.m. to 1:30 p.m.
+- Northbound - 1:45 p.m. to 11 p.m.
+- Closed: 11 p.m. - 8 a.m.
+
+## Special events schedule
+
+### Express lanes switch back to southbound for weekends of Oct. 17-20 and Oct. 31-Nov. 3
+The I-5 Express Lanes will switch back from the northbound orientation to southbound at 10 p.m. Friday, Oct. 17 and Friday, Oct. 31, to facilitate the upcoming lane reductions on southbound I-5 during the weekend. The express lanes will then stay southbound around the clock for the remainder of these weekends before returning to their normal schedules on Monday, Oct. 20 and Monday, Nov. 3. In addition:
+- **Saturday, Oct. 18:**The two right express lanes will close from 7 p.m. to 7 a.m. Sunday, Oct. 19.
+- **Sunday, Oct. 19:**The two right express lanes will close from 7 p.m. to 5 a.m. Monday, Oct. 20.
+
+### Express lanes closing at midnight Oct. 20
+The I-5 Express Lanes will close at midnight on the above mentioned date to accommodate stadium events happening nearby.
+
+### Express lanes closing early Oct. 23 and Oct. 30
+The I-5 Express Lanes will close early at 9 p.m. on the above mentioned dates to facilitate construction happening in the lanes. They will resume their normal schedules each of the following mornings.
+
+### Express lanes closed all day for maintenance Oct. 26
+The I-5 Express Lanes will remain closed all day on Oct. 26 due to maintenance work happening in the lanes. They will resume their normal schedule the following morning.
+
+## I-5 Express Lanes map

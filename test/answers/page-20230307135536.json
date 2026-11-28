@@ -1,0 +1,91 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound open overnight",
+   "spans": [
+    [
+     "2023-03-02T23:00",
+     "2023-03-03T05:00"
+    ],
+    [
+     "2023-03-04T23:00",
+     "2023-03-05T08:00"
+    ],
+    [
+     "2023-03-07T23:00",
+     "2023-03-08T05:00"
+    ],
+    [
+     "2023-03-08T23:00",
+     "2023-03-09T05:00"
+    ],
+    [
+     "2023-03-09T23:00",
+     "2023-03-10T05:00"
+    ],
+    [
+     "2023-03-20T23:00",
+     "2023-03-21T05:00"
+    ],
+    [
+     "2023-03-21T23:00",
+     "2023-03-22T05:00"
+    ],
+    [
+     "2023-03-22T23:00",
+     "2023-03-23T05:00"
+    ],
+    [
+     "2023-03-23T23:00",
+     "2023-03-24T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+   ],
+   "note": "March 4 is a Saturday, so it reopens at weekend morning schedule time of 08:00."
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  13,
+  20
+ ],
+ "problems": []
+}

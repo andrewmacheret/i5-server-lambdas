@@ -1,0 +1,29 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound around the clock",
+   "spans": [
+    [
+     "2026-01-09T18:00",
+     "2026-06-01T00:00"
+    ]
+   ],
+   "start_certainty": "approximate",
+   "end_certainty": "unknown",
+   "lines": [
+    4,
+    5
+   ],
+   "note": "Friday night estimated as 6 p.m.; June means June 1 at the earliest."
+  }
+ ],
+ "ignored": [
+  2,
+  6
+ ],
+ "problems": [
+  "The page has no regular weekly schedule."
+ ]
+}

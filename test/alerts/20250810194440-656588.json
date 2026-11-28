@@ -1,0 +1,13 @@
+{
+  "fetchedAt": 1754855080000,
+  "source": "Wayback Machine copy of WSDOT's alerts RSS feed, 20250810194440",
+  "alert": {
+    "AlertID": 656588,
+    "EventCategory": "Construction",
+    "HeadlineDescription": "Northbound Interstate 5 is reduced to two lanes from Roanoke (milepost 168) to Northeast 45th Street (milepost 169), until 11:59 p.m. Friday, Aug. 15. During this closure, the express lanes will be northbound 24 hours a day. The speed limit is reduced to 50 mph in the work zone.",
+    "ExtendedDescription": "",
+    "StartTime": null,
+    "EndTime": null,
+    "Priority": "High"
+  }
+}

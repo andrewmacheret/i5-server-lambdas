@@ -1,0 +1,92 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Closing early at 8 p.m.",
+   "spans": [
+    [
+     "2023-02-13T20:00",
+     "2023-02-14T05:00"
+    ],
+    [
+     "2023-02-14T20:00",
+     "2023-02-15T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15,
+    16
+   ],
+   "note": ""
+  },
+  {
+   "kind": "northbound",
+   "title": "Open northbound overnight",
+   "spans": [
+    [
+     "2023-02-15T23:00",
+     "2023-02-16T05:00"
+    ],
+    [
+     "2023-02-16T23:00",
+     "2023-02-17T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    17,
+    18,
+    19,
+    20
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  21
+ ],
+ "problems": []
+}

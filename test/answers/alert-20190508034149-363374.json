@@ -1,0 +1,27 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "other",
+   "title": "Westbound SR 522 ramp closure",
+   "spans": [
+    [
+     "2019-05-06T23:00",
+     "2019-05-07T04:00"
+    ],
+    [
+     "2019-05-07T23:00",
+     "2019-05-08T04:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    1
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [],
+ "problems": []
+}

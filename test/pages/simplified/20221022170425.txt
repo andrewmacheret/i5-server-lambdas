@@ -1,0 +1,25 @@
+# Express lanes
+Find schedule information and view a map of the I-5 Express Lanes.
+The I-5 express lanes help traffic flow during busy travel times. These lanes move in the direction that will relieve the most congestion and are on a typical daily schedule that changes on weekends and occasionally for major events.
+
+## I-5 express lanes schedule
+
+### Monday-Friday
+- Southbound - 5 a.m. to 11 a.m.
+- Northbound - 11:15 a.m. to 11 p.m.
+- Closed: 11 p.m. - 5 a.m.
+
+### Saturday & Sunday
+- Southbound - 8 a.m. to 1:30 p.m.
+- Northbound - 1:45 p.m. to 11 p.m.
+- Closed: 11 p.m. - 8 a.m.
+
+## Special events schedule
+
+### Express lanes northbound overnight
+On Thursday, October 20, the I-5 Express Lanes will remain open and in the northbound configuration from 11 p.m. to 4:45 a.m. to facilitate roadwork for the [I-5 NB Seneca St to SR 520 Mobility Improvements Project](/construction-planning/search-projects/i-5-nb-seneca-sr-520-mobility-improvements). The lanes will return to their normal weekday schedule on Friday, October 21.
+
+### Express lanes close early
+On Monday, October 24 through Thursday, October 27, the I-5 Express Lanes will close at 8 p.m. to facilitate roadwork within the lanes. They will resume their normal weekday schedule each day beginning at 5 a.m.
+
+## I-5 express lanes map

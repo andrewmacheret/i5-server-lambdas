@@ -1,0 +1,13 @@
+{
+  "fetchedAt": 1557286909000,
+  "source": "Wayback Machine copy of WSDOT's alerts RSS feed, 20190508034149",
+  "alert": {
+    "AlertID": 363374,
+    "EventCategory": "Construction",
+    "HeadlineDescription": "Monday, May 6, to the morning of Wednesday, May 8 \u2013 The westbound SR 522 ramp to the southbound I-5 express lanes will close from 11 p.m. to 4 a.m. nightly.",
+    "ExtendedDescription": "",
+    "StartTime": null,
+    "EndTime": null,
+    "Priority": "Medium"
+  }
+}

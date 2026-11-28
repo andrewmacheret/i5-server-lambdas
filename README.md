@@ -1,0 +1,145 @@
+# I-5 Express server
+
+[![Test and deploy](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/deploy.yml/badge.svg)](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/deploy.yml) [![Canary](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/canary.yml/badge.svg)](https://github.com/andrewmacheret/i5-server-lambdas/actions/workflows/canary.yml) [![License](https://img.shields.io/badge/license-MIT-lightgray.svg)](https://github.com/andrewmacheret/i5-server-lambdas/blob/main/LICENSE.md)
+
+The server behind [I-5 Express for the Web](https://github.com/andrewmacheret/i5-client). It reads WSDOT's express lanes page, Highway Alerts and travel time sensors, has two LLMs read each notice, and serves a ready-to-draw timeline of which way Seattle's I-5 express lanes run, plus a live badge:
+
+[![I-5 express lanes status](https://i5.andrewmacheret.com/badge.svg)](https://andrewmacheret.com/projects/i5/)
+
+## How it works
+
+WSDOT doesn't publish a feed for the express lanes. It posts the weekly schedule and notices like "closing early at 9 p.m. on these dates" as prose on [its express lanes page](https://wsdot.wa.gov/travel/roads-bridges/express-lanes), and sometimes as [Highway Alerts](https://wsdot.com/travel/real-time/alerts). The wording changes from notice to notice, so instead of a parser, LLMs read each new version and cite the lines they used. Code checks every answer, and the timeline is worked out from the answers by code, not by the models.
+
+Three Lambdas share the private S3 bucket `andrewmacheret-i5`. Each runs when the one before it writes a file:
+
+1. **`I5Express` refreshes** every 15 minutes (EventBridge rule `I5ExpressRefresh`). It reads WSDOT's page, alerts and travel times, and never calls an LLM. A new page version or express lane alert is saved as `document.json` under its hash. `active.json` lists what's up now, and only changes when that does (or the day changes).
+2. **`I5ExpressInterpret`** runs when a `document.json` is written. It asks both model chains for an answer, checks each one, and saves everything to `answer.json`. It makes at most 4 model calls a run. If a chain still has no answer, the refresh starts it again 15 minutes later, for up to 24 hours.
+3. **`I5ExpressPublish`** runs when `active.json`, an `answer.json` or an `override.json` is written. It works out the timeline, saves `published.json`, and emails a review to SNS topic `I5ExpressReview` when something changed for drivers or a document was read for the first time (at most 12 emails a day).
+
+`I5Express` also serves the API from `published.json`. Both Interpret and Publish have reserved concurrency 1, so runs never overlap.
+
+### Models
+
+There are two chains, so every document gets two independent readings:
+
+| Chain | Models, in order | Daily cap each |
+| --- | --- | --- |
+| Gemini | Gemini 4 Hydrogen, then Gemini 3.5 Flash-Lite | 10, 50 |
+| Groq | gpt-oss-120b, then gpt-oss-20b | 30, 30 |
+
+Each model gets 3 tries per document. An answer that fails the checks counts as a try. An overloaded model or timeout cools down for 30 minutes, doubling up to a day. A daily limit cools down until midnight in Seattle. The timeline follows the first chain's answer. Where the second chain's answer gives a different timeline, the page warns drivers during just those times.
+
+To change models without a deploy, put the same shape as `DEFAULT_CHAINS` in `src/llm/models.ts` into `config/models.json` in the bucket. Run `npm run eval -- <model>` on the saved pages first (it needs `GEMINI_API_KEY` or `GROQ_API_KEY`), and only add models that pass.
+
+### What the checks catch
+
+`src/llm/answer.ts` rejects an answer that has the wrong shape, cites lines that don't exist, leaves a line out without saying so, ignores a dated line, gives a time more than a year away, gives a "nightly" span longer than a day, or calls something a lane change with no start date. Answers real models got wrong are kept in `test/bad-answers` so the checks keep catching them.
+
+### Doubts
+
+The timeline comes with doubts: stretches the server can't vouch for. The page shows ⚠ during them instead of N, S or ✕.
+
+- A notice with an approximate time (2 hours either side), or one that might last longer than its end (3 days after).
+- An unclear notice, from its start to its end.
+- The two chains disagree.
+- A new page version or alert is still being read ("checking"), or couldn't be read.
+- The page lists no weekly schedule, so the built-in one from Nov. 2026 is used.
+- A big holiday (New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas) is 2 days away or closer, and no notice mentions it.
+
+The page also shows ⚠ when the server hasn't read WSDOT's page in 2 hours, or when WSDOT's travel time sensors measure traffic going the other way (ignored for 30 minutes after a switch).
+
+## API
+
+`GET https://i5.andrewmacheret.com/status` returns the timeline as JSON. Anyone can call it from a browser (`Access-Control-Allow-Origin: *`). Times are milliseconds since 1970.
+
+| Field | What it is |
+| --- | --- |
+| `published` | The timeline: `horizon` (yesterday through 60 days out), `segments` (`start`, `end`, `status`) covering it with no gaps, `doubts`, `notices` (each with the lines it came from), the weekly `schedule`, and the `page` and `alerts` it was read from |
+| `fetchedAt`, `checkedAt`, `error` | When the server last read WSDOT's page, last tried, and why the last try failed |
+| `live` | WSDOT's latest travel times through the express lanes, in minutes, by direction |
+| `current` | What it all means when the response was made: `verdict` (`confident`, `checking` or `uncertain`), `scheduled`, `shown` (null unless confident), `next`, `nextText` and `concerns` |
+
+Use `current.shown`, not `current.scheduled`, if you only want a direction when it's safe to trust.
+
+### Badge
+
+```markdown
+[![I-5 express lanes status](https://i5.andrewmacheret.com/badge.svg)](https://andrewmacheret.com/projects/i5/)
+```
+
+- `/badge.svg?time=0` leaves off when the lanes change next.
+- `/badge.svg?style=flat-square` gives square corners, like shields.io's style of the same name.
+- `/badge.svg?label=` changes the gray text on the left, up to 60 characters.
+- `/icon.svg` is the apps' icon. `size=` sets its height in pixels, from 12 to 256, and defaults to 20.
+
+Badges are sent with `Cache-Control: no-cache` and an ETag, so GitHub's image proxy checks back on every view. The badge measures its text with a table of Verdana widths, like shields.io. `scripts/verdana-widths.swift` makes the table on a Mac.
+
+## Correcting a reading
+
+Each review email ends with the commands for its document. In short:
+
+```
+aws s3 cp s3://andrewmacheret-i5/pages/<hash>/answer.json answer.json --profile personal
+```
+
+Copy the best `answer` from `results` into `override.json`, fix it, and upload it next to `answer.json`. Publish runs right away, uses your answer instead of the models', and emails you whether it passed the checks. Delete `override.json` to go back to the models' reading.
+
+## S3 layout
+
+| Key | What it is |
+| --- | --- |
+| `refresh.json` | When the refresh last ran and read each source, and any errors |
+| `active.json` | The page version and alerts up now, by hash |
+| `live.json`, `sensors/history/<day>.json` | The latest travel times, and every reading by day |
+| `pages/<hash>/` | A page version: `page.html` as downloaded, `document.json` (the simplified text), `answer.json`, and `override.json` if you wrote one |
+| `alerts/<hash>/` | The same for an alert, with `alert.json` from WSDOT. The hash leaves out the alert's times, which WSDOT often moves. |
+| `published.json`, `publish-state.json` | The timeline the API serves, and which emails went out |
+| `model-state.json`, `config/models.json` | Calls and cooldowns per model per day, and the model list if you changed it |
+| `unreadable.html` | The last page that was missing the parts the server looks for |
+
+## Health check
+
+Once a day, the Canary workflow (`.github/workflows/canary.yml`) opens the API's health check. It fails if the 15 minute refresh stopped, WSDOT's page, alerts or travel times can't be read, nothing was published in 26 hours, or a document couldn't be read (or is still being read after an hour). It's started by [andrewmacheret/canary](https://github.com/andrewmacheret/canary).
+
+## Development
+
+You need Node.js 24 or later.
+
+| Command | What it does |
+| --- | --- |
+| `npm install` | Install the dependencies |
+| `npm test` | Run the tests. None of them call WSDOT or an LLM. |
+| `npm run typecheck` | Check the TypeScript types |
+| `npm run api` | Run the API on [localhost:8787](http://localhost:8787/status) from a saved page, with fake models giving the approved answers. Add `-- --page <stamp>` for an older page. |
+| `npm run build` | Bundle the three Lambdas into `dist/` |
+| `npm run eval -- <model>` | Have a real model read every saved page and alert, and check its answers |
+
+The tests use 93 copies of WSDOT's page saved by the Wayback Machine since 2021 (65 different versions), 11 express lane alerts, and a hand-checked answer for each in `test/answers`. They cover the checks, the timeline from every version, the model chains with fake models, every failure path, the API, and a replay of every saved page and alert in order through all three Lambdas.
+
+## Deploy
+
+Pushes to `main` run the tests, then GitHub Actions ([`deploy.yml`](.github/workflows/deploy.yml)) updates the three Lambdas, has `I5Express` read WSDOT once, and checks that the API serves a timeline. To redeploy without a code change, use "Run workflow" on the Actions tab.
+
+The workflow signs in to AWS with GitHub OIDC, using the IAM role `GitHubDeployI5ServerLambdas` in the `AWS_ROLE_ARN` repo variable. The Lambdas run as their own roles:
+
+- `I5ExpressLambda` (the API and refresh) can read and write the bucket and read `/i5/wsdot-access-code` from SSM.
+- `I5ExpressInterpretLambda` can read and write `pages/*`, `alerts/*` and the model files, and read `/i5/gemini-api-key` and `/i5/groq-api-key`.
+- `I5ExpressPublishLambda` can read the bucket, write `published.json` and `publish-state.json`, and publish to `I5ExpressReview`.
+
+Settings that aren't in git:
+
+- The API Gateway HTTP API's stage is limited to 20 requests a second with bursts of 40. Its CORS settings allow any site on purpose, so READMEs and other pages can use the badge and API.
+- The bucket sends `document.json` writes to Interpret, and `answer.json`, `override.json` and `active.json` writes to Publish.
+- The API keys and WSDOT access code are SSM SecureStrings.
+
+## Built with LLM tools
+
+This project was written with LLM coding tools: an AI agent in [Cursor](https://cursor.com) wrote the code, tests and this README, directed by a human. Treat it like any other code from the internet and read it before you rely on it.
+
+## Not affiliated with WSDOT
+
+This is a personal project. Schedule data comes from the Washington State Department of Transportation. Always follow posted signs on the road.
+
+## License
+
+[MIT](LICENSE.md)
