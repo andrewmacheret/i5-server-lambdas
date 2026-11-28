@@ -63,11 +63,35 @@ describe('travel time readings', () => {
 
   it('take the busier route in each direction, as a sensor log line from Nov. 27 shows', () => {
     const r = liveReading([t(39, 0), t(40, 0), t(131, 25), t(132, 26), t(287, 0)]);
-    expect(r).toEqual({ at: 1795828500000, northbound: 26, southbound: 0 });
+    expect(r).toMatchObject({ at: 1795828500000, northbound: 26, southbound: 0 });
   });
 
   it('use the newest update time', () => {
     expect(liveReading([t(39, 12, 1000), t(132, 0, 2000)])?.at).toBe(2000);
+  });
+
+  it('compare the express lanes with the regular lanes, from the full feed on Nov. 27 at 6:20 PM', () => {
+    const feed: WsdotTravelTime[] = JSON.parse(
+      gunzipSync(readFileSync(new URL('./feeds/traveltimes-20261128022420.json.gz', import.meta.url))).toString('utf8'),
+    );
+    expect(feed.length).toBe(163);
+    expect(liveReading(feed)).toEqual({
+      at: 1795832400000,
+      northbound: 25,
+      southbound: 0,
+      trips: {
+        northbound: { express: 25, regular: 24, usual: 33 },
+        // The express lanes run northbound, so WSDOT has no southbound time through them
+        southbound: { express: null, regular: 22, usual: 36 },
+      },
+    });
+  });
+
+  it('leave out regular lane times WSDOT is missing', () => {
+    expect(liveReading([t(132, 20)])?.trips).toEqual({
+      northbound: { express: 20, regular: null, usual: null },
+      southbound: { express: null, regular: null, usual: null },
+    });
   });
 
   it("are null when the express lane routes aren't in the list", () => {

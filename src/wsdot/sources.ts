@@ -1,4 +1,4 @@
-import { type LiveReading, SOURCES } from '../core/models.ts';
+import { type LiveReading, SOURCES, type TripTimes } from '../core/models.ts';
 import { fetchAlerts, USER_AGENT, type WsdotAlert, wsdotDate } from './alerts.ts';
 
 // Everything the refresh reads from WSDOT, behind one interface so tests can replace it.
@@ -14,6 +14,14 @@ export const LIVE_ROUTES = {
   southbound: [39, 40],
   /** "Seattle-Everett EL" and "Seattle-Everett EL HOV" */
   northbound: [132, 131],
+};
+
+/** The same trips through the express lanes and on the regular lanes, for the page's travel times */
+export const TRIP_ROUTES = {
+  /** "Seattle-Everett EL" and "Seattle-Everett" */
+  northbound: { express: 132, regular: 4 },
+  /** "Everett-Seattle EL" and "Everett-Seattle" */
+  southbound: { express: 39, regular: 1 },
 };
 
 export interface WsdotTravelTime {
@@ -43,7 +51,21 @@ export function liveReading(times: WsdotTravelTime[]): LiveReading | null {
     if (!list.length) return null;
     return Math.max(...list.map((t) => (Number.isFinite(t.CurrentTime) ? t.CurrentTime : 0)));
   };
-  return { at, northbound: minutes(north), southbound: minutes(south) };
+  const time = (id: number, field: 'CurrentTime' | 'AverageTime') => {
+    const v = times.find((t) => t.TravelTimeID === id)?.[field];
+    return typeof v === 'number' && v > 0 ? v : null;
+  };
+  const trip = (r: { express: number; regular: number }): TripTimes => ({
+    express: time(r.express, 'CurrentTime'),
+    regular: time(r.regular, 'CurrentTime'),
+    usual: time(r.regular, 'AverageTime'),
+  });
+  return {
+    at,
+    northbound: minutes(north),
+    southbound: minutes(south),
+    trips: { northbound: trip(TRIP_ROUTES.northbound), southbound: trip(TRIP_ROUTES.southbound) },
+  };
 }
 
 export function httpWsdot(accessCode: () => Promise<string>, fetchFn: typeof fetch = fetch): Wsdot {
