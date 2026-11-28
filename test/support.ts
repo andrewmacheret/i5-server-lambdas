@@ -6,6 +6,7 @@ import type { Answer, Document } from '../src/llm/answer.ts';
 import { alertDocument, pageDocument, textHash } from '../src/llm/documents.ts';
 import type { ReadDocument } from '../src/timeline/resolve.ts';
 import { alertHash, type WsdotAlert } from '../src/wsdot/alerts.ts';
+import type { WsdotCamera } from '../src/wsdot/cameras.ts';
 
 const dir = (path: string) => new URL(path, import.meta.url);
 
@@ -40,6 +41,10 @@ export const ALERT_NAMES = readdirSync(dir('./alerts/'))
   .filter((f) => f.endsWith('.json'))
   .map((f) => f.slice(0, -5))
   .sort();
+
+/** Every I-5 camera from milepost 150 to 180 on Nov. 27, 2026, from WSDOT's Highway Cameras API */
+export const cameraFeed = (): WsdotCamera[] =>
+  JSON.parse(gunzipSync(readFileSync(dir('./feeds/cameras-20261128024622.json.gz'))).toString('utf8'));
 
 export const alertFixture = (name: string): AlertFixture => JSON.parse(readFileSync(dir(`./alerts/${name}.json`), 'utf8'));
 

@@ -64,19 +64,20 @@ export async function loadStatus(store: Store): Promise<ServerStatus> {
 
 /** GET /healthcheck, for the daily canary (github.com/andrewmacheret/canary) */
 export async function healthcheckBody(store: Store, now: number) {
-  const [published, state, active, models] = await Promise.all([
+  const [published, state, active, models, cameras] = await Promise.all([
     getJson<Published>(store, KEYS.published),
     getJson<RefreshState>(store, KEYS.refresh),
     getJson<ActiveState>(store, KEYS.active),
     getJson<ModelState>(store, KEYS.modelState),
+    getJson<Camera[]>(store, KEYS.cameras),
   ]);
   const r = { ...EMPTY_REFRESH, ...state };
-  const fresh = (name: string, at: number | null, error: string | null, what: string): Check =>
+  const fresh = (name: string, at: number | null, error: string | null, what: string, maxAge = HEALTHCHECK_MAX_AGE): Check =>
     error
       ? { name, ok: false, detail: error }
       : at === null
         ? { name, ok: false, detail: `never ${what}` }
-        : now - at > HEALTHCHECK_MAX_AGE
+        : now - at > maxAge
           ? { name, ok: false, detail: `last ${what} ${ago(at, now)}` }
           : { name, ok: true, detail: `${what} ${ago(at, now)}` };
   const checks: Check[] = [
@@ -84,6 +85,10 @@ export async function healthcheckBody(store: Store, now: number) {
     fresh("WSDOT's page", r.fetchedAt, r.error, 'read'),
     fresh('WSDOT alerts', r.alertsCheckedAt, r.alertsError, 'read'),
     fresh('WSDOT travel times', r.liveCheckedAt, r.liveError, 'read'),
+    // Read once a day, so give it a couple of extra hours
+    cameras?.length
+      ? fresh('WSDOT cameras', r.camerasCheckedAt, r.camerasError, `${cameras.length} read`, 26 * 60 * MINUTE)
+      : { name: 'WSDOT cameras', ok: false, detail: r.camerasError ?? 'no cameras saved yet' },
   ];
   checks.push(
     !published

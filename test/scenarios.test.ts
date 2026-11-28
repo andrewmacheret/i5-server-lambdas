@@ -7,10 +7,7 @@ import type { ModelState, RefreshState } from '../src/lambda/state.ts';
 import { getJson, KEYS } from '../src/lambda/store.ts';
 import { ProviderError } from '../src/llm/providers.ts';
 import { resolve } from '../src/timeline/resolve.ts';
-import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
-import type { WsdotCamera } from '../src/wsdot/cameras.ts';
-import { alertFixture, approvedAnswer, approvedRead, documentHash, rawPage, seattleTime, stampTime } from './support.ts';
+import { alertFixture, cameraFeed, approvedAnswer, approvedRead, documentHash, rawPage, seattleTime, stampTime } from './support.ts';
 import { approved, type Behavior, World } from './world.ts';
 
 // What the server does when models fail, disagree or run out, and when WSDOT goes down.
@@ -355,25 +352,23 @@ describe("WSDOT's travel time sensors", () => {
 });
 
 describe('cameras', () => {
-  const FEED: WsdotCamera[] = JSON.parse(
-    gunzipSync(readFileSync(new URL('./feeds/cameras-20261128024622.json.gz', import.meta.url))).toString('utf8'),
-  );
+  const FEED = cameraFeed();
 
   it('are read once a day and served with the status', async () => {
     const w = await afterOldPage(QUIET);
     let reads = 0;
-    w.cameras = FEED;
     const fetchCameras = w.wsdot.cameras;
     w.wsdot.cameras = async () => {
       reads++;
       return fetchCameras();
     };
+    // The first read was two hours before QUIET
     await w.tick(QUIET);
     await w.tick(QUIET + 15 * MINUTE);
-    await w.tick(QUIET + 23 * 60 * MINUTE);
+    await w.tick(QUIET + 21 * 60 * MINUTE);
+    expect(reads).toBe(0);
+    await w.tick(QUIET + 22 * 60 * MINUTE);
     expect(reads).toBe(1);
-    await w.tick(QUIET + 24 * 60 * MINUTE);
-    expect(reads).toBe(2);
     const status = JSON.parse(String(((await w.get('/status')) as { body: string }).body));
     expect(status.cameras).toHaveLength(52);
     expect(status.cameras[0].name).toBe('Yesler Way');
@@ -381,7 +376,6 @@ describe('cameras', () => {
 
   it('keep the last list and try again next run when WSDOT has none', async () => {
     const w = await afterOldPage(QUIET);
-    w.cameras = FEED;
     await w.tick(QUIET);
     w.cameras = [];
     await w.tick(QUIET + 24 * 60 * MINUTE);
@@ -391,6 +385,19 @@ describe('cameras', () => {
     w.cameras = FEED;
     await w.tick(QUIET + 24 * 60 * MINUTE + 15 * MINUTE);
     expect((await getJson<RefreshState>(w.store, KEYS.refresh))?.camerasError).toBeNull();
+  });
+
+  it('fail the health check when the list is a day and a half old', async () => {
+    const w = await afterOldPage(QUIET);
+    await w.tick(QUIET);
+    w.cameras = [];
+    for (let t = QUIET + 24 * 60 * MINUTE; t <= QUIET + 36 * 60 * MINUTE; t += 60 * MINUTE) await w.tick(t);
+    const health = JSON.parse((await w.get('/healthcheck')).body);
+    expect(health.checks.find((c: { name: string }) => c.name === 'WSDOT cameras')).toEqual({
+      name: 'WSDOT cameras',
+      ok: false,
+      detail: 'No express lane cameras in the response',
+    });
   });
 });
 
@@ -435,6 +442,7 @@ describe('the API', () => {
       "WSDOT's page",
       'WSDOT alerts',
       'WSDOT travel times',
+      'WSDOT cameras',
       'Timeline',
       'LLM reading',
       'Models',

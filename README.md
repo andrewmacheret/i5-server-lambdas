@@ -101,7 +101,7 @@ Copy the best `answer` from `results` into `override.json`, fix it, and upload i
 
 ## Health check
 
-Once a day, the Canary workflow (`.github/workflows/canary.yml`) opens the API's health check. It fails if the 15 minute refresh stopped, WSDOT's page, alerts or travel times can't be read, nothing was published in 26 hours, or a document couldn't be read (or is still being read after an hour). It's started by [andrewmacheret/canary](https://github.com/andrewmacheret/canary).
+Once a day, the Canary workflow (`.github/workflows/canary.yml`) opens the API's health check. It fails if the 15 minute refresh stopped, WSDOT's page, alerts or travel times can't be read, the camera list is more than 26 hours old, nothing was published in 26 hours, or a document couldn't be read (or is still being read after an hour). It's started by [andrewmacheret/canary](https://github.com/andrewmacheret/canary).
 
 ## Development
 
@@ -112,7 +112,7 @@ You need Node.js 24 or later.
 | `npm install` | Install the dependencies |
 | `npm test` | Run the tests. None of them call WSDOT or an LLM. |
 | `npm run typecheck` | Check the TypeScript types |
-| `npm run api` | Run the API on [localhost:8787](http://localhost:8787/status) from a saved page, with fake models giving the approved answers. Add `-- --page <stamp>` for an older page. |
+| `npm run api` | Run the API on [localhost:8787](http://localhost:8787/status) from a saved page, with fake models giving the approved answers. Add `-- --page <stamp>` for an older page, or `-- --at <time>` for the newest page at another time, with saved travel times and cameras. |
 | `npm run build` | Bundle the three Lambdas into `dist/` |
 | `npm run eval -- <model>` | Have a real model read every saved page and alert, and check its answers |
 

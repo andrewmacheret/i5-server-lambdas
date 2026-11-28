@@ -10,7 +10,7 @@ import type { WsdotAlert } from '../src/wsdot/alerts.ts';
 import { numberLines } from '../src/wsdot/simplify.ts';
 import type { WsdotCamera } from '../src/wsdot/cameras.ts';
 import type { Wsdot, WsdotTravelTime } from '../src/wsdot/sources.ts';
-import { approvedAnswer, DOCUMENTS } from './support.ts';
+import { approvedAnswer, cameraFeed, DOCUMENTS } from './support.ts';
 
 // The whole server in memory: S3 is a MemoryStore, each write starts the Lambda S3 would start,
 // and WSDOT, the models and SNS are fakes the test controls.
@@ -43,7 +43,7 @@ export class World {
   pageError: string | null = null;
   alerts: WsdotAlert[] = [];
   travelTimes: WsdotTravelTime[] = [];
-  cameras: WsdotCamera[] = [];
+  cameras: WsdotCamera[] = cameraFeed();
   behavior: Behavior = approved;
   readonly calls: { at: number; model: string; document: string }[] = [];
   readonly emails: Email[] = [];
