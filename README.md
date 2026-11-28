@@ -132,9 +132,22 @@ The workflow signs in to AWS with GitHub OIDC, using the IAM role `GitHubDeployI
 
 Settings that aren't in git:
 
-- The API Gateway HTTP API's stage is limited to 20 requests a second with bursts of 40. Its CORS settings allow any site on purpose, so READMEs and other pages can use the badge and API.
+- The API Gateway HTTP API's stage is limited to 20 requests a second with bursts of 40. It has no CORS settings, so the Lambda's own `Access-Control-Allow-Origin: *` reaches the browser. Any site may use the badge and API on purpose.
 - The bucket sends `document.json` writes to Interpret, and `answer.json`, `override.json` and `active.json` writes to Publish.
 - The API keys and WSDOT access code are SSM SecureStrings.
+
+## Run your own copy
+
+Follow the [shared steps](https://github.com/andrewmacheret/andrewmacheret.com#running-your-own-copy-of-a-project) for the deploy workflow and the Lambda. Specific to this project:
+
+- A private S3 bucket, named in `STATE_BUCKET` at the top of the deploy workflow.
+- Three functions on Node.js 24 and arm64, `I5Express`, `I5ExpressInterpret` and `I5ExpressPublish`, with execution roles like the ones above. Give Interpret and Publish reserved concurrency 1, so they handle one document at a time, and set Interpret's async retries to 0.
+- Three SSM SecureStrings: `/i5/wsdot-access-code` (free from [WSDOT's Traveler Information API](https://wsdot.wa.gov/traffic/api/)), `/i5/gemini-api-key` ([Google AI Studio](https://aistudio.google.com/apikey)) and `/i5/groq-api-key` ([Groq](https://console.groq.com/keys)).
+- An SNS topic with your email subscribed, in `REVIEW_TOPIC_ARN` at the top of the deploy workflow.
+- Bucket event notifications for object writes: `pages/` and `alerts/` keys ending in `/document.json` go to Interpret, and keys ending in `/answer.json` or `/override.json`, plus `active.json`, go to Publish. Allow `s3.amazonaws.com` to invoke both.
+- EventBridge rule `I5ExpressRefresh`, `rate(15 minutes)`, sending `{"refresh": true}` to `I5Express`.
+- An HTTP API with a `$default` route to `I5Express`, throttled, and with no CORS settings.
+- The deploy role needs the Lambda permissions on all three functions, plus `lambda:InvokeFunction`, since the workflow reads WSDOT once.
 
 ## Built with LLM tools
 
