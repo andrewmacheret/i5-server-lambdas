@@ -60,7 +60,7 @@ export function alertHash(a: WsdotAlert): string {
     .slice(0, 16);
 }
 
-export const alertLink = (id: number) => `https://wsdot.com/travel/real-time/map/?featureid=${id}&featuretype=alert`;
+export const alertLink = (id: number) => `https://wsdot.com/Travel/Real-time/Map/?featureid=${id}&featuretype=alert`;
 
 export async function fetchAlerts(accessCode: string, fetchFn: typeof fetch = fetch): Promise<WsdotAlert[]> {
   const res = await fetchFn(`${ALERTS_URL}?AccessCode=${encodeURIComponent(accessCode)}`, {
