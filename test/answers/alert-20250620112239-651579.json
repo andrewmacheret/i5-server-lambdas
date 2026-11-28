@@ -1,0 +1,25 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound around the clock",
+   "spans": [
+    [
+     "2025-06-20T23:59",
+     "2025-06-23T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    1
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [
+  2
+ ],
+ "problems": []
+}

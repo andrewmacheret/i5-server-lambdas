@@ -1,0 +1,79 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Open northbound overnight",
+   "spans": [
+    [
+     "2023-10-04T23:00",
+     "2023-10-05T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15,
+    16
+   ],
+   "note": "Remaining open overnight means filling the normal closure period from 23:00 to the 05:00 weekday start time."
+  },
+  {
+   "kind": "closed",
+   "title": "Close early at 8 p.m.",
+   "spans": [
+    [
+     "2023-10-05T20:00",
+     "2023-10-06T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    17,
+    18,
+    19
+   ],
+   "note": "Closes early at 20:00 instead of 23:00 and reopens on normal schedule next morning."
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  8,
+  9,
+  12,
+  13,
+  20
+ ],
+ "problems": []
+}

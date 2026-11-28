@@ -1,0 +1,25 @@
+# Express lanes
+Find schedule information and view a map of the I-5 express lanes.
+The I-5 express lanes help traffic flow during busy travel times. These lanes move in the direction that will relieve the most congestion and are on a typical daily schedule that changes on weekends and occasionally for major events.
+
+## I-5 express lanes schedule
+
+### Monday-Friday
+- Southbound - 5 a.m. to 11 a.m.
+- Northbound - 11:15 a.m. to 11 p.m.
+- Closed: 11 p.m. - 5 a.m.
+
+### Saturday & Sunday
+- Southbound - 8 a.m. to 1:30 p.m.
+- Northbound - 1:45 p.m. to 11 p.m.
+- Closed: 11 p.m. - 8 a.m.
+
+## Special events schedule
+
+#### I-5 Express Lanes will close early and remain closed through the weekend.
+On Friday, June 3, the I-5 Express Lanes will close early at 7:30 p.m. and remain closed throughout the weekend in order to facilitate work for the I-5/SR 520 Connector Project. On Monday, June 6, they will return to their normal weekday schedule.
+
+#### I-5 Express Lanes will operate on weekend schedule for the holiday.
+On Monday, May 30, the I-5 Express Lanes will operate on normal weekend hours due to Memorial Day.
+
+## I-5 express lanes map

@@ -1,0 +1,13 @@
+{
+  "fetchedAt": 1750418559000,
+  "source": "Wayback Machine copy of WSDOT's alerts RSS feed, 20250620112239",
+  "alert": {
+    "AlertID": 651579,
+    "EventCategory": "Construction",
+    "HeadlineDescription": "The two left lanes of northbound I-5 near the Lake Washington Ship Canal Bridge will be closed 24 hours a day from 11:59 p.m. Friday, June 20, to 5 a.m. Monday, June 23, for construction. The express lanes will operate northbound only 24 hours a day during the closure.\r\n\r\nIn addition, northbound I-5 will be closed at SR 520 from 1 to 3 a.m. Saturday, June 21, and 12:01 to 2 a.m. Monday, June 23, as part of this project, with a detour via SR 520, Mountlake Boulevard and Harvard Avenue.",
+    "ExtendedDescription": "",
+    "StartTime": null,
+    "EndTime": null,
+    "Priority": "High"
+  }
+}

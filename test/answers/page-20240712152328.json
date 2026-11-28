@@ -1,0 +1,104 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "southbound",
+   "title": "Open southbound overnight",
+   "spans": [
+    [
+     "2024-07-19T23:00",
+     "2024-07-20T08:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "approximate",
+   "lines": [
+    14,
+    15,
+    16
+   ],
+   "note": "July 19 is a Friday. The text gives no end, so it runs to the 8 a.m. Saturday southbound opening."
+  },
+  {
+   "kind": "northbound",
+   "title": "Open northbound overnight",
+   "spans": [
+    [
+     "2024-07-25T23:00",
+     "2024-07-26T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    17,
+    18
+   ],
+   "note": "July 25-26 overnight spans from Thursday night 11 PM to Friday morning at 5 AM."
+  },
+  {
+   "kind": "closed",
+   "title": "Close early at 9 p.m.",
+   "spans": [
+    [
+     "2024-07-15T21:00",
+     "2024-07-16T05:00"
+    ],
+    [
+     "2024-07-16T21:00",
+     "2024-07-17T05:00"
+    ],
+    [
+     "2024-07-19T21:00",
+     "2024-07-19T23:00"
+    ],
+    [
+     "2024-07-24T21:00",
+     "2024-07-25T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    19,
+    20,
+    21,
+    22,
+    23
+   ],
+   "note": "July 19 early closure overlaps with the overnight southbound opening starting at 11 PM."
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  24
+ ],
+ "problems": []
+}

@@ -1,0 +1,50 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound around the clock for Revive I-5",
+   "spans": [
+    [
+     "2026-08-09T18:25",
+     "2027-01-01T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "unknown",
+   "lines": [
+    5,
+    6,
+    10
+   ],
+   "note": "In effect when fetched. Ends at the end of 2026."
+  },
+  {
+   "kind": "other",
+   "title": "Ninth Avenue on-ramp closed",
+   "spans": [
+    [
+     "2026-08-09T18:25",
+     "2026-09-08T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "unknown",
+   "lines": [
+    7,
+    8
+   ],
+   "note": "In effect when fetched. Ends Sept. 8 at the earliest."
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  4,
+  9
+ ],
+ "problems": [
+  "The page has no regular weekly schedule."
+ ]
+}

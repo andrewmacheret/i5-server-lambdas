@@ -1,0 +1,35 @@
+# Express lanes
+Find schedule information and view a map of the I-5 Express Lanes.
+The I-5 Express Lanes help traffic flow during busy travel times. These lanes move in the direction that will relieve the most congestion and are on a typical daily schedule that changes on weekends and occasionally for major events.
+
+## I-5 Express Lanes schedule
+
+### Monday-Friday
+- Southbound - 5 a.m. to 11 a.m.
+- Northbound - 11:15 a.m. to 11 p.m.
+- Closed: 11 p.m. - 5 a.m.
+
+### Saturday & Sunday
+- Southbound - 8 a.m. to 1:30 p.m.
+- Northbound - 1:45 p.m. to 11 p.m.
+- Closed: 11 p.m. - 8 a.m.
+
+## Special events schedule
+
+**Express Lanes will remain open northbound until midnight due to possible inclement weather.**
+January 31
+February 1
+February 2
+
+**Express Lanes will open in the southbound direction at midnight due to possible inclement weather.**
+February 1
+February 2
+The I-5 Express Lanes will close early at 9 p.m. on the following dates to accommodate roadwork within the lanes.
+February 3
+February 5
+February 10 - 13
+February 17 - 20
+February 24 - 25
+February 27
+
+## I-5 Express Lanes map

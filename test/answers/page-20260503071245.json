@@ -1,0 +1,29 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound around the clock",
+   "spans": [
+    [
+     "2026-01-09T23:00",
+     "2026-06-08T05:00"
+    ]
+   ],
+   "start_certainty": "approximate",
+   "end_certainty": "approximate",
+   "lines": [
+    4,
+    5
+   ],
+   "note": "\"Friday night\" read as the regular 11 p.m. close. The heading ends it June 8, a Monday, so the usual 5 a.m. opening."
+  }
+ ],
+ "ignored": [
+  2
+ ],
+ "problems": [
+  "The page has no regular weekly schedule.",
+  "The heading says June 8, but the text only says until June."
+ ]
+}

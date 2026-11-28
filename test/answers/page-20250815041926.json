@@ -1,0 +1,32 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound only 24/7",
+   "spans": [
+    [
+     "2025-07-18T11:15",
+     "2025-08-18T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    3,
+    4,
+    6,
+    7,
+    9
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [
+  2,
+  5
+ ],
+ "problems": [
+  "The page has no regular weekly schedule."
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Closing early at 9 p.m.",
+   "spans": [
+    [
+     "2024-11-25T21:00",
+     "2024-11-26T05:00"
+    ],
+    [
+     "2024-11-26T21:00",
+     "2024-11-27T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15,
+    16,
+    17
+   ],
+   "note": ""
+  },
+  {
+   "kind": "closed",
+   "title": "Opening late at 10 a.m. for marathon",
+   "spans": [
+    [
+     "2024-12-01T08:00",
+     "2024-12-01T10:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    18,
+    19,
+    20
+   ],
+   "note": "December 1, 2024 is a Sunday, so the schedule starts southbound at 08:00; lanes are closed until the marathon opening at 10:00."
+  },
+  {
+   "kind": "weekend_schedule",
+   "title": "Weekend hours for holiday",
+   "spans": [
+    [
+     "2024-11-28T00:00",
+     "2024-11-29T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    21,
+    22,
+    23
+   ],
+   "note": "November 28, 2024 is Thanksgiving Thursday."
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  24
+ ],
+ "problems": []
+}

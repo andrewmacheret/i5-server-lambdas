@@ -1,0 +1,95 @@
+name: Test and deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.github/workflows/canary.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  RUNTIME: nodejs24.x
+  STATE_BUCKET: andrewmacheret-i5
+  REVIEW_TOPIC_ARN: arn:aws:sns:us-east-1:515875352897:I5ExpressReview
+  API_URL: https://i5.andrewmacheret.com
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # Not Seattle time, so tests catch code that leans on the computer's time zone
+      - run: npm test
+        env:
+          TZ: Asia/Tokyo
+      - run: npm run build
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      # One zip for all three Lambdas. Each runs its own file.
+      - run: zip -j lambda.zip dist/*.mjs
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      # Interpret and Publish first, so they're ready for whatever the new API code writes
+      - name: Update the Lambdas
+        run: |
+          update() {
+            name=$1
+            shift
+            aws lambda update-function-configuration --function-name "$name" --runtime "$RUNTIME" "$@" \
+              --output text --query LastUpdateStatus
+            aws lambda wait function-updated --function-name "$name"
+            aws lambda update-function-code --function-name "$name" --zip-file fileb://lambda.zip \
+              --output text --query LastUpdateStatus
+            aws lambda wait function-updated --function-name "$name"
+          }
+          update I5ExpressInterpret --handler interpret.handler --timeout 300 --memory-size 512 \
+            --environment "Variables={STATE_BUCKET=$STATE_BUCKET}"
+          update I5ExpressPublish --handler publish.handler --timeout 60 --memory-size 1024 \
+            --environment "Variables={STATE_BUCKET=$STATE_BUCKET,REVIEW_TOPIC_ARN=$REVIEW_TOPIC_ARN}"
+          update I5Express --handler api.handler --timeout 30 --memory-size 1024 \
+            --environment "Variables={STATE_BUCKET=$STATE_BUCKET}"
+      # The same thing the 15 minute schedule sends. Fails the deploy if the new code can't read WSDOT's page.
+      - name: Read WSDOT
+        run: |
+          aws lambda invoke --function-name I5Express \
+            --cli-binary-format raw-in-base64-out --payload '{"refresh": true}' refresh.json \
+            --query FunctionError --output text | tee function-error.txt
+          jq . refresh.json
+          grep -qx None function-error.txt
+          jq -e '.error == null and .fetchedAt != null' refresh.json
+      # Publish runs on its own after the refresh, so give it a moment
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 12); do
+            curl -sSf "$API_URL/status" | jq -e '.published.segments | length > 0' && break
+            sleep 10
+          done
+          curl -sSf "$API_URL/status" | jq -e '.current.verdict | length > 0'
+          curl -sSf "$API_URL/badge.svg" | grep -q '<svg'

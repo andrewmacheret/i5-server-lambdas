@@ -1,0 +1,79 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound around the clock",
+   "spans": [
+    [
+     "2026-10-27T13:55",
+     "2026-11-02T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "unknown",
+   "lines": [
+    5,
+    6,
+    7,
+    9
+   ],
+   "note": "In effect when fetched. Normal operations return as early as 5 a.m. Nov. 2, weather permitting."
+  },
+  {
+   "kind": "other",
+   "title": "Northbound I-5 closed for the weekend",
+   "spans": [
+    [
+     "2026-10-30T23:59",
+     "2026-11-02T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "unknown",
+   "lines": [
+    6
+   ],
+   "note": "Ramps start closing as early as 9 a.m. Friday. The closure may be rescheduled."
+  },
+  {
+   "kind": "other",
+   "title": "More closures possible this season",
+   "spans": [
+    [
+     null,
+     null
+    ]
+   ],
+   "start_certainty": "unknown",
+   "end_certainty": "unknown",
+   "lines": [
+    7
+   ],
+   "note": ""
+  },
+  {
+   "kind": "unclear",
+   "title": "Southbound only in 2027",
+   "spans": [
+    [
+     "2027-01-01T00:00",
+     null
+    ]
+   ],
+   "start_certainty": "unknown",
+   "end_certainty": "unknown",
+   "lines": [
+    7
+   ],
+   "note": "No start date given."
+  }
+ ],
+ "ignored": [
+  2,
+  3
+ ],
+ "problems": [
+  "The page has no regular weekly schedule."
+ ]
+}

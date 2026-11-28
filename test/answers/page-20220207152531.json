@@ -1,0 +1,98 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Full closure for I-5 Seneca project",
+   "spans": [
+    [
+     "2022-01-31T20:00",
+     "2022-02-01T05:00"
+    ],
+    [
+     "2022-02-01T20:00",
+     "2022-02-02T05:00"
+    ],
+    [
+     "2022-02-02T20:00",
+     "2022-02-03T05:00"
+    ],
+    [
+     "2022-02-03T20:00",
+     "2022-02-04T05:00"
+    ],
+    [
+     "2022-02-07T20:00",
+     "2022-02-08T05:00"
+    ],
+    [
+     "2022-02-08T20:00",
+     "2022-02-09T05:00"
+    ],
+    [
+     "2022-02-10T20:00",
+     "2022-02-11T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": "Interpreted Wednesday February 8 as a typo in the text intended for February 9 based on sequential dates."
+  },
+  {
+   "kind": "other",
+   "title": "9th and Pike ramp closed",
+   "spans": [
+    [
+     "2022-02-07T07:25",
+     null
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "unknown",
+   "lines": [
+    16,
+    17
+   ],
+   "note": "Ramp closure in effect when fetched and lasts until further notice."
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  13,
+  18
+ ],
+ "problems": [
+  "The text mentions Monday February 7 through Wednesday February 8, but February 8 was a Tuesday; Wednesday was February 9."
+ ]
+}

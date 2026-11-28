@@ -1,0 +1,101 @@
+{
+ "document": "page-20261027205557",
+ "model": "gemini-3.5-flash-lite",
+ "errors": [
+  "change 5 (\"Southbound only 24 hours a day in 2027\"): southbound with an unknown start should be unclear (rule 8)"
+ ],
+ "answer": {
+  "schedule": null,
+  "changes": [
+   {
+    "kind": "northbound",
+    "title": "Northbound around the clock during bridge work",
+    "spans": [
+     [
+      "2026-10-27T13:55",
+      "2026-11-02T00:00"
+     ]
+    ],
+    "start_certainty": "exact",
+    "end_certainty": "approximate",
+    "lines": [
+     7,
+     9
+    ],
+    "note": "In effect when fetched. Ends when regular operations resume around Nov. 2."
+   },
+   {
+    "kind": "other",
+    "title": "Weekend-long full closure of northbound I-5",
+    "spans": [
+     [
+      "2026-10-30T23:59",
+      "2026-11-02T05:00"
+     ]
+    ],
+    "start_certainty": "approximate",
+    "end_certainty": "exact",
+    "lines": [
+     6
+    ],
+    "note": "\"Starting at 11:59 p.m.\" applies to the highway closure."
+   },
+   {
+    "kind": "other",
+    "title": "Ramps closing early on northbound I-5",
+    "spans": [
+     [
+      "2026-10-30T09:00",
+      "2026-10-30T23:59"
+     ]
+    ],
+    "start_certainty": "approximate",
+    "end_certainty": "exact",
+    "lines": [
+     6
+    ],
+    "note": "Ramp closures ahead of the full highway closure."
+   },
+   {
+    "kind": "other",
+    "title": "More closures possible in 2026",
+    "spans": [
+     [
+      null,
+      null
+     ]
+    ],
+    "start_certainty": "unknown",
+    "end_certainty": "unknown",
+    "lines": [
+     7
+    ],
+    "note": ""
+   },
+   {
+    "kind": "southbound",
+    "title": "Southbound only 24 hours a day in 2027",
+    "spans": [
+     [
+      "2027-01-01T00:00",
+      null
+     ]
+    ],
+    "start_certainty": "unknown",
+    "end_certainty": "unknown",
+    "lines": [
+     7
+    ],
+    "note": "No exact start date provided other than the year 2027."
+   }
+  ],
+  "ignored": [
+   2,
+   3,
+   8
+  ],
+  "problems": [
+   "The page has no regular weekly schedule."
+  ]
+ }
+}

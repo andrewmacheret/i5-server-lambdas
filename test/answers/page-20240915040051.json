@@ -1,0 +1,58 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Express Lanes to remain open overnight",
+   "spans": [
+    [
+     "2024-09-24T23:00",
+     "2024-09-25T05:00"
+    ],
+    [
+     "2024-09-25T23:00",
+     "2024-09-26T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15,
+    16
+   ],
+   "note": "WSDOT writes overnight dates as the days the nights span, so \"September 24-26\" is two nights."
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  17
+ ],
+ "problems": []
+}

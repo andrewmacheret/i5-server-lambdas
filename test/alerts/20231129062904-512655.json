@@ -1,0 +1,13 @@
+{
+  "fetchedAt": 1701239344000,
+  "source": "Wayback Machine copy of WSDOT's alerts RSS feed, 20231129062904",
+  "alert": {
+    "AlertID": 512655,
+    "EventCategory": "Construction",
+    "HeadlineDescription": "Until further notice \u2013 The I-5 Express Lanes will be reduced from four to three lanes between the Ship Canal Bridge and Mercer Street as crews create a work zone for the SR 520/I-5 Express Lanes Connection Project.",
+    "ExtendedDescription": "",
+    "StartTime": null,
+    "EndTime": null,
+    "Priority": "Medium"
+  }
+}

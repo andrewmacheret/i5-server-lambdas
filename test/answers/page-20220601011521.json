@@ -1,0 +1,70 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Early closure and weekend full closure",
+   "spans": [
+    [
+     "2022-06-03T19:30",
+     "2022-06-06T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  },
+  {
+   "kind": "weekend_schedule",
+   "title": "Weekend hours for Memorial Day",
+   "spans": [
+    [
+     "2022-05-30T00:00",
+     "2022-05-31T00:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": "Memorial Day was yesterday, May 30."
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  18
+ ],
+ "problems": []
+}

@@ -1,0 +1,13 @@
+{
+  "fetchedAt": 1778932830000,
+  "source": "Wayback Machine copy of WSDOT's alerts RSS feed, 20260516120030",
+  "alert": {
+    "AlertID": 680245,
+    "EventCategory": "Construction",
+    "HeadlineDescription": "The I-5 express lanes are operating northbound-only during the northbound I-5 Ship Canal Bridge preservation work, which has reduced the I-5 mainline to two lanes across the bridge, to help maintain northbound freeway capacity.",
+    "ExtendedDescription": "",
+    "StartTime": null,
+    "EndTime": null,
+    "Priority": "High"
+  }
+}

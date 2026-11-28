@@ -1,0 +1,83 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "northbound",
+   "title": "Northbound overnight on Thursday, October 20",
+   "spans": [
+    [
+     "2022-10-20T23:00",
+     "2022-10-21T04:45"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": "Past date relative to fetch time, kept as reported."
+  },
+  {
+   "kind": "closed",
+   "title": "Closing early at 8 p.m. Monday-Thursday",
+   "spans": [
+    [
+     "2022-10-24T20:00",
+     "2022-10-25T05:00"
+    ],
+    [
+     "2022-10-25T20:00",
+     "2022-10-26T05:00"
+    ],
+    [
+     "2022-10-26T20:00",
+     "2022-10-27T05:00"
+    ],
+    [
+     "2022-10-27T20:00",
+     "2022-10-28T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": ""
+  }
+ ],
+ "ignored": [
+  1,
+  2,
+  3,
+  18
+ ],
+ "problems": []
+}

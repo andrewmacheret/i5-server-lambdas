@@ -1,0 +1,23 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "other",
+   "title": "Lane reduction for construction",
+   "spans": [
+    [
+     "2022-08-13T00:00",
+     null
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "unknown",
+   "lines": [
+    1
+   ],
+   "note": "Reduces express lanes from four to three lanes indefinitely."
+  }
+ ],
+ "ignored": [],
+ "problems": []
+}

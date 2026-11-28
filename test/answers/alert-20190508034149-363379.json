@@ -1,0 +1,27 @@
+{
+ "schedule": null,
+ "changes": [
+  {
+   "kind": "other",
+   "title": "Ramp closure",
+   "spans": [
+    [
+     "2019-05-08T12:00",
+     "2019-05-08T21:30"
+    ],
+    [
+     "2019-05-09T12:00",
+     "2019-05-09T21:30"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    1
+   ],
+   "note": "Only a specific ramp closes, so express lanes remain open."
+  }
+ ],
+ "ignored": [],
+ "problems": []
+}

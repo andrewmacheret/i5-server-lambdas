@@ -1,0 +1,74 @@
+{
+ "schedule": {
+  "weekday": [
+   {
+    "direction": "southbound",
+    "start": "05:00",
+    "end": "11:00"
+   },
+   {
+    "direction": "northbound",
+    "start": "11:15",
+    "end": "23:00"
+   }
+  ],
+  "weekend": [
+   {
+    "direction": "southbound",
+    "start": "08:00",
+    "end": "13:30"
+   },
+   {
+    "direction": "northbound",
+    "start": "13:45",
+    "end": "23:00"
+   }
+  ]
+ },
+ "changes": [
+  {
+   "kind": "closed",
+   "title": "Closing early at 9 p.m.",
+   "spans": [
+    [
+     "2025-10-23T21:00",
+     "2025-10-24T05:00"
+    ],
+    [
+     "2025-10-30T21:00",
+     "2025-10-31T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    14,
+    15
+   ],
+   "note": ""
+  },
+  {
+   "kind": "closed",
+   "title": "Closed all day for maintenance",
+   "spans": [
+    [
+     "2025-10-26T00:00",
+     "2025-10-27T05:00"
+    ]
+   ],
+   "start_certainty": "exact",
+   "end_certainty": "exact",
+   "lines": [
+    16,
+    17
+   ],
+   "note": "Oct. 26 is a Sunday. Monday opens at its usual 5 a.m."
+  }
+ ],
+ "ignored": [
+  2,
+  3,
+  18
+ ],
+ "problems": []
+}
