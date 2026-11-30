@@ -169,6 +169,54 @@ describe('resolve', () => {
     expect(p.notices[0].detail).toBe('See the project for details.');
   });
 
+  it("combines an alert's notice with the page's when the page has all its times, using the alert's link", () => {
+    const nights: AnswerChange['spans'] = [
+      ['2026-11-30T21:00', '2026-12-01T05:00'],
+      ['2026-12-02T21:00', '2026-12-03T05:00'],
+      ['2026-12-07T21:00', '2026-12-08T05:00'],
+    ];
+    const page = doc(answer([change('closed', nights, { title: 'Closing early' })]));
+    const alertLink = 'https://wsdot.com/Travel/Real-time/Map/?featureid=727762&featuretype=alert';
+    const alert = doc(
+      answer(
+        [
+          change('other', [['2026-11-30T19:00', '2026-12-01T05:00']], { title: 'Two lanes' }),
+          change('closed', nights.slice(0, 2), { title: 'Closing early' }),
+        ],
+        null,
+      ),
+      { kind: 'alert', hash: 'alert1', link: alertLink },
+    );
+    const p = resolve({ now: NOW, page, alerts: [alert] });
+    expect(p.notices.map((n) => [n.title, n.source, n.spans.length])).toEqual([
+      ['Closing early', 'page', 3],
+      ['Two lanes', 'alert', 1],
+    ]);
+    expect(p.notices[0].link).toBe(alertLink);
+  });
+
+  it('keeps both notices when their times differ', () => {
+    const page = doc(answer([change('closed', [['2026-11-30T21:00', '2026-12-01T05:00']])]));
+    const alert = doc(answer([change('closed', [['2026-11-30T20:00', '2026-12-01T05:00']])], null), { kind: 'alert', hash: 'alert1' });
+    const p = resolve({ now: NOW, page, alerts: [alert] });
+    expect(p.notices.map((n) => n.source)).toEqual(['page', 'alert']);
+  });
+
+  it('lists closures first, then other lane changes, then the rest', () => {
+    const p = resolve({
+      now: NOW,
+      page: doc(
+        answer([
+          change('other', [['2026-11-20T19:00', '2026-11-21T05:00']]),
+          change('northbound', [['2026-11-25T11:15', '2026-11-26T05:00']]),
+          change('closed', [['2026-11-30T21:00', '2026-12-01T05:00']]),
+        ]),
+      ),
+      alerts: [],
+    });
+    expect(p.notices.map((n) => n.kind)).toEqual(['closed', 'northbound', 'other']);
+  });
+
   it('handles daylight saving days', () => {
     // Nov. 1, 2026 falls back, so 1 a.m. happens twice
     const p = resolve({ now: t('2026-10-30T12:00'), page: doc(answer([])), alerts: [] });

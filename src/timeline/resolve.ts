@@ -177,6 +177,42 @@ function linkFor(doc: ReadDocument, change: AnswerChange): string | null {
 
 const describe = (s: LaneStatus) => TITLES[s].toLowerCase();
 
+/** Closures first, then other lane changes, then notices that don't change the lanes */
+const ORDER: Record<Notice['kind'], number> = {
+  closed: 0,
+  northbound: 1,
+  southbound: 1,
+  weekday_schedule: 1,
+  weekend_schedule: 1,
+  unclear: 1,
+  other: 2,
+};
+
+/** True when a has the same kind as b and every one of b's times */
+const covers = (a: Notice, b: Notice) =>
+  a.kind === b.kind &&
+  b.spans.every((s) => s.start !== null && a.spans.some((o) => o.start === s.start && o.end === s.end));
+
+/**
+ * WSDOT often posts the same change on its page and in an alert. Keep the notice with
+ * more times, but use the alert's link, since it points at this change.
+ */
+export function combine(notices: Notice[]): Notice[] {
+  const out: Notice[] = [];
+  for (const n of notices) {
+    const i = out.findIndex((o) => covers(o, n) || covers(n, o));
+    if (i === -1) {
+      out.push(n);
+      continue;
+    }
+    const keep = covers(out[i], n) ? out[i] : n;
+    const other = keep === n ? out[i] : n;
+    const link = other.source === 'alert' && keep.source === 'page' && other.link ? other.link : keep.link;
+    out[i] = { ...keep, link };
+  }
+  return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+}
+
 export function resolve(input: ResolveInput): Published {
   const { now, alerts } = input;
   const today = Seattle.day(now);
@@ -367,7 +403,7 @@ export function resolve(input: ResolveInput): Published {
     schedule: listed ? schedule : null,
     segments,
     doubts,
-    notices,
+    notices: combine(notices),
     page: current ? info(current) : null,
     alerts: alerts.map(info),
   };
