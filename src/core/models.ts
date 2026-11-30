@@ -99,6 +99,17 @@ export interface Notice {
   source: 'page' | 'alert';
 }
 
+/** An unplanned WSDOT alert, like a collision, listed only while WSDOT has it up */
+export interface Incident {
+  /** WSDOT's category, like "Collision" */
+  title: string;
+  /** WSDOT's words, without the "Update 8:39 AM :" at the start */
+  detail: string;
+  /** When WSDOT says it started */
+  start: number | null;
+  link: string | null;
+}
+
 /** A page version or alert the server has read */
 export interface DocumentInfo {
   kind: 'page' | 'alert';
@@ -121,6 +132,8 @@ export interface Published {
   segments: Segment[];
   doubts: Doubt[];
   notices: Notice[];
+  /** Missing from older servers */
+  incidents?: Incident[];
   page: DocumentInfo | null;
   alerts: DocumentInfo[];
 }

@@ -56,7 +56,7 @@ The page also shows ⚠ when the server hasn't read WSDOT's page in 2 hours, or 
 
 | Field | What it is |
 | --- | --- |
-| `published` | The timeline: `horizon` (yesterday through 60 days out), `segments` (`start`, `end`, `status`) covering it with no gaps, `doubts`, `notices` (each with the lines it came from), the weekly `schedule`, and the `page` and `alerts` it was read from |
+| `published` | The timeline: `horizon` (yesterday through 60 days out), `segments` (`start`, `end`, `status`) covering it with no gaps, `doubts`, `notices` (each with the lines it came from), `incidents` (unplanned alerts like collisions, listed while WSDOT has them up and hasn't marked them cleared), the weekly `schedule`, and the `page` and `alerts` it was read from |
 | `fetchedAt`, `checkedAt`, `error` | When the server last read WSDOT's page, last tried, and why the last try failed |
 | `live` | WSDOT's latest travel times in minutes: `northbound` and `southbound` through the express lanes, and `trips`, which compares downtown Seattle to Everett and back through the express lanes with the regular lanes (`express`, `regular`, and `usual` for the regular lanes) |
 | `cameras` | WSDOT's working cameras along the express lanes, south to north: `id`, `name`, `milepost`, `express` (its name says it looks at the express lanes), `lat`, `lon` and `image`, a JPEG on WSDOT's server. Read once a day. |

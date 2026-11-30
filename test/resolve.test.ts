@@ -217,6 +217,51 @@ describe('resolve', () => {
     expect(p.notices.map((n) => n.kind)).toEqual(['closed', 'northbound', 'other']);
   });
 
+  describe('incidents', () => {
+    const link = 'https://wsdot.com/Travel/Real-time/Map/?featureid=728094&featuretype=alert';
+    const collision = (text: string, category = 'Collision') =>
+      doc(answer([change('other', [['2026-11-18T08:38', null]], { title: 'Collision', end_certainty: 'unknown' })], null), {
+        kind: 'alert',
+        hash: 'alert1',
+        link,
+        text,
+        category,
+        window: { start: t('2026-11-18T08:38'), end: null },
+      });
+
+    it('lists a collision as an incident instead of a notice', () => {
+      const text = 'Update 8:39 AM : On the I-5 southbound express lanes just north of Mercer St (MP 168) there is a collision blocking the left lane.';
+      const p = resolve({ now: NOW, page: doc(answer([])), alerts: [collision(text)] });
+      expect(p.incidents).toEqual([
+        {
+          title: 'Collision',
+          detail: 'On the I-5 southbound express lanes just north of Mercer St (MP 168) there is a collision blocking the left lane.',
+          start: t('2026-11-18T08:38'),
+          link,
+        },
+      ]);
+      expect(p.notices).toEqual([]);
+    });
+
+    it('lists one while it is still being read', () => {
+      const pending = { ...collision('A collision in the express lanes.'), status: 'pending' as const, answers: [] };
+      const p = resolve({ now: NOW, page: doc(answer([])), alerts: [pending] });
+      expect(p.incidents?.map((i) => i.detail)).toEqual(['A collision in the express lanes.']);
+    });
+
+    it('drops one WSDOT has marked cleared', () => {
+      const p = resolve({ now: NOW, page: doc(answer([])), alerts: [collision('Cleared 9:08 AM : A collision in the express lanes.')] });
+      expect(p.incidents).toEqual([]);
+      expect(p.notices).toEqual([]);
+    });
+
+    it('leaves planned work as notices', () => {
+      const p = resolve({ now: NOW, page: doc(answer([])), alerts: [collision('Two lanes at night in the express lanes.', 'Construction')] });
+      expect(p.incidents).toEqual([]);
+      expect(p.notices.map((n) => n.source)).toEqual(['alert']);
+    });
+  });
+
   it('handles daylight saving days', () => {
     // Nov. 1, 2026 falls back, so 1 a.m. happens twice
     const p = resolve({ now: t('2026-10-30T12:00'), page: doc(answer([])), alerts: [] });
