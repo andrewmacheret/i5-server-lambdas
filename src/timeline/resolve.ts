@@ -3,6 +3,7 @@ import {
   BUILT_IN_SCHEDULE,
   type DocumentInfo,
   type Doubt,
+  type Incident,
   type LaneStatus,
   type Notice,
   type Published,
@@ -40,6 +41,8 @@ export interface ReadDocument {
   answers: { model: string; answer: Answer }[];
   /** For alerts, when WSDOT shows it */
   window?: { start: number | null; end: number | null };
+  /** For alerts, WSDOT's category, like "Collision" or "Construction" */
+  category?: string | null;
 }
 
 export interface ResolveInput {
@@ -176,6 +179,21 @@ function linkFor(doc: ReadDocument, change: AnswerChange): string | null {
 }
 
 const describe = (s: LaneStatus) => TITLES[s].toLowerCase();
+
+/** WSDOT alert categories for things that just happened, not planned work */
+const INCIDENTS = new Set(['Collision', 'Incident', 'Disabled Vehicle', 'Debris', 'Fire', 'Water over Roadway', 'Hazardous Materials']);
+
+/** "Update 8:39 AM : " or "Cleared 9:08 AM : " at the start of an alert */
+const STAMP = /^(update|cleared)\s+\d{1,2}:\d{2}\s*[ap]\.?m\.?\s*:\s*/i;
+
+const isIncident = (d: ReadDocument) => d.kind === 'alert' && INCIDENTS.has(d.category ?? '');
+
+/** An incident alert as a card, or null once WSDOT marks it cleared */
+export function incidentOf(d: ReadDocument): Incident | null {
+  const stamp = STAMP.exec(d.text);
+  if (stamp && /^cleared/i.test(stamp[1])) return null;
+  return { title: d.category!, detail: d.text.slice(stamp?.[0].length ?? 0).trim(), start: d.window?.start ?? null, link: d.link };
+}
 
 /** Closures first, then other lane changes, then notices that don't change the lanes */
 const ORDER: Record<Notice['kind'], number> = {
@@ -318,7 +336,8 @@ export function resolve(input: ResolveInput): Published {
       const detail = quote(doc, c);
       const spans = c.spans.map(([s, e]) => ({ start: s === null ? null : momentMs(s), end: e === null ? null : momentMs(e) }));
       const lastEnd = Math.max(...spans.map((s) => s.end ?? Infinity));
-      if (lastEnd >= horizon.start) {
+      // An incident gets its own card instead
+      if (lastEnd >= horizon.start && !isIncident(doc)) {
         notices.push({ title: c.title, detail, link, kind: c.kind, spans, startCertainty: c.start_certainty, endCertainty: c.end_certainty, source });
       }
       const why = c.note ? ` ${c.note}` : '';
@@ -404,6 +423,7 @@ export function resolve(input: ResolveInput): Published {
     segments,
     doubts,
     notices: combine(notices),
+    incidents: alerts.filter(isIncident).flatMap((a) => incidentOf(a) ?? []),
     page: current ? info(current) : null,
     alerts: alerts.map(info),
   };

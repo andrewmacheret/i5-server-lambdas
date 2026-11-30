@@ -53,6 +53,7 @@ async function load(
     status,
     answers,
     window,
+    category: doc.alert?.category ?? null,
   };
   return {
     read,
