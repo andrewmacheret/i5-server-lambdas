@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyAnswerFile, interpret } from '../src/llm/chain.ts';
 import { DEFAULT_CHAINS } from '../src/llm/models.ts';
 import { ANSWER_SCHEMA, SYSTEM_PROMPT, userMessage } from '../src/llm/prompt.ts';
-import { classify, type Fetch, type FailureKind, modelCaller, ProviderError } from '../src/llm/providers.ts';
+import { classify, type Fetch, type FailureKind, modelCaller, ProviderError, retryAfter } from '../src/llm/providers.ts';
 import { USER_AGENT } from '../src/wsdot/alerts.ts';
 import { approvedAnswer, DOCUMENTS } from './support.ts';
 
@@ -133,6 +133,19 @@ describe('failures', () => {
     const e = await failure(() => json({ error: { message: 'Invalid API Key' } }, 401));
     expect(e.message).toBe('HTTP 401: {"error":{"message":"Invalid API Key"}}');
     expect(e.status).toBe(401);
+  });
+
+  it('reads how long a per-minute limit asks to wait', async () => {
+    const groq =
+      'Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM): Limit 8000, Used 5366, Requested 3461. Please try again in 6.2025s.';
+    const e = await failure(() => json({ error: { message: groq } }, 429));
+    expect(e.kind).toBe('rate-minute');
+    expect(e.retryAfterMs).toBe(6203);
+    expect(retryAfter(null, 'Please try again in 1m2.5s')).toBe(62_500);
+    expect(retryAfter(null, 'Please retry in 41.2s.')).toBe(41_200);
+    expect(retryAfter('7', 'slow down')).toBe(7000);
+    expect(retryAfter(null, 'slow down')).toBeNull();
+    expect((await failure(() => json({}, 503))).retryAfterMs).toBeNull();
   });
 
   it('classifies by status and wording', () => {

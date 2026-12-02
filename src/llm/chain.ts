@@ -12,6 +12,8 @@ const MINUTE = 60_000;
 /** First wait after a model is overloaded. Doubles each time, up to a day. */
 const COOLDOWN = 30 * MINUTE;
 const MAX_COOLDOWN = 24 * 60 * MINUTE;
+/** Longest wait for a per-minute limit before skipping the model for the run */
+const MAX_WAIT = 20_000;
 
 export interface InterpretInput {
   doc: Document;
@@ -20,7 +22,10 @@ export interface InterpretInput {
   chains: ModelConfig[][];
   call: CallModel;
   clock: () => number;
+  sleep?: (ms: number) => Promise<void>;
 }
+
+const realSleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
 
 const healthOf = (state: ModelState, id: string, today: string): ModelHealth => {
   const h = state[id] ?? { day: today, calls: 0, coolUntil: null, failures: 0, lastError: null };
@@ -45,7 +50,7 @@ export function isDone(file: AnswerFile, chains: ModelConfig[][]): boolean {
 const nextMidnight = (now: number) => Seattle.startOfDay(Seattle.addDays(Seattle.day(now), 1));
 
 export async function interpret(input: InterpretInput): Promise<{ file: AnswerFile; state: ModelState }> {
-  const { doc, chains, call, clock } = input;
+  const { doc, chains, call, clock, sleep = realSleep } = input;
   const file: AnswerFile = structuredClone(input.file);
   const state: ModelState = structuredClone(input.state);
   const started = clock();
@@ -55,6 +60,7 @@ export async function interpret(input: InterpretInput): Promise<{ file: AnswerFi
 
   const runChain = async (chain: ModelConfig[], index: number) => {
     const skipped = new Set<string>();
+    const waited = new Set<string>();
     let calls = 0;
     while (!passedIn(file, index) && calls < perChain && clock() < deadline) {
       const now = clock();
@@ -99,6 +105,16 @@ export async function interpret(input: InterpretInput): Promise<{ file: AnswerFi
         attempt(errors.length ? 'failed checks' : 'passed', errors.slice(0, 3).join('; '));
       } catch (e) {
         if (!(e instanceof ProviderError)) throw e;
+        // Groq's free tier fits about one call a minute, and asks for a few seconds' wait.
+        // Wait once and call again, without counting the call it turned away.
+        const wait = e.kind === 'rate-minute' && e.retryAfterMs !== null ? e.retryAfterMs + 500 : null;
+        if (wait !== null && wait <= MAX_WAIT && !waited.has(model.id) && clock() + wait < deadline) {
+          waited.add(model.id);
+          health.calls--;
+          calls--;
+          await sleep(wait);
+          continue;
+        }
         attempt(e.kind, e.message);
         health.lastError = `${e.kind}: ${e.message.slice(0, 200)}`;
         if (e.kind === 'overloaded' || e.kind === 'timeout') {

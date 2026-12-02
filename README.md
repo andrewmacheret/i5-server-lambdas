@@ -15,7 +15,7 @@ WSDOT doesn't publish a feed for the express lanes. It posts the weekly schedule
 Three Lambdas share the private S3 bucket `andrewmacheret-i5`. Each runs when the one before it writes a file:
 
 1. **`I5Express` refreshes** every 15 minutes (EventBridge rule `I5ExpressRefresh`). It reads WSDOT's page, alerts and travel times, and never calls an LLM. A new page version or express lane alert is saved as `document.json` under its hash. `active.json` lists what's up now, and only changes when that does (or the day changes).
-2. **`I5ExpressInterpret`** runs when a `document.json` is written. It asks both model chains for an answer, checks each one, and saves everything to `answer.json`. It makes at most 4 model calls a run. If a chain still has no answer, the refresh starts it again 15 minutes later, for up to 24 hours.
+2. **`I5ExpressInterpret`** runs when a `document.json` is written. It asks both model chains for an answer, checks each one, and saves everything to `answer.json`. It makes at most 4 model calls a run. If a chain still has no answer, the next refresh starts it again, for up to 24 hours.
 3. **`I5ExpressPublish`** runs when `active.json`, an `answer.json` or an `override.json` is written. It works out the timeline, saves `published.json`, and emails a review to SNS topic `I5ExpressReview` when something changed for drivers or a document was read for the first time (at most 12 emails a day).
 
 `I5Express` also serves the API from `published.json`. Both Interpret and Publish have reserved concurrency 1, so runs never overlap.
@@ -29,13 +29,17 @@ There are two chains, so every document gets two independent readings:
 | Gemini | Gemini 4 Hydrogen, then Gemini 3.5 Flash-Lite | 10, 50 |
 | Groq | gpt-oss-120b, then gpt-oss-20b | 30, 30 |
 
-Each model gets 3 tries per document. An answer that fails the checks counts as a try. An overloaded model or timeout cools down for 30 minutes, doubling up to a day. A daily limit cools down until midnight in Seattle. The timeline follows the first chain's answer. Where the second chain's answer gives a different timeline, the page warns drivers during just those times.
+Each model gets 3 tries per document. An answer that fails the checks counts as a try. An overloaded model or timeout cools down for 30 minutes, doubling up to a day. A daily limit cools down until midnight in Seattle. A per-minute limit waits as long as the provider asks (once a run, up to 20 seconds) and calls again, since Groq's free tier fits about one gpt-oss-120b call a minute. The timeline follows the first chain's answer. Where the second chain's answer gives a different timeline, the page warns drivers during just those times.
 
 To change models without a deploy, put the same shape as `DEFAULT_CHAINS` in `src/llm/models.ts` into `config/models.json` in the bucket. Run `npm run eval -- <model>` on the saved pages first (it needs `GEMINI_API_KEY` or `GROQ_API_KEY`), and only add models that pass.
 
 ### What the checks catch
 
 `src/llm/answer.ts` rejects an answer that has the wrong shape, cites lines that don't exist, leaves a line out without saying so, ignores a dated line, gives a time more than a year away, gives a "nightly" span longer than a day, or calls something a lane change with no start date. Answers real models got wrong are kept in `test/bad-answers` so the checks keep catching them.
+
+### Overlapping notices
+
+Where notices overlap, the shorter one wins, so a one-night closure beats a month of northbound lanes. When a newer page version or alert gives the same kind of change for mostly the same hours as an older one, its times replace the older ones. WSDOT sometimes moves a time on its page but not in its alert, like a 9 p.m. closure becoming 10 p.m.
 
 ### Doubts
 

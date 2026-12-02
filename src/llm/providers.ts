@@ -47,11 +47,14 @@ export type FailureKind =
 export class ProviderError extends Error {
   readonly kind: FailureKind;
   readonly status: number | null;
+  /** How long the provider asked us to wait, if it said */
+  readonly retryAfterMs: number | null;
 
-  constructor(kind: FailureKind, message: string, status: number | null = null) {
+  constructor(kind: FailureKind, message: string, status: number | null = null, retryAfterMs: number | null = null) {
     super(message);
     this.kind = kind;
     this.status = status;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -67,6 +70,14 @@ export function classify(status: number, body: string): FailureKind {
   if (status === 503 || status === 500 || status === 502 || status === 504 || status === 529) return 'overloaded';
   if (status === 400 || status === 401 || status === 403 || status === 404 || status === 413) return 'rejected';
   return 'other';
+}
+
+/** The wait a 429 asks for, from wording like Groq's "try again in 6.2s" or a Retry-After header */
+export function retryAfter(header: string | null, body: string): number | null {
+  const m = /(?:try again|retry) in (?:(\d+)m)?(\d+(?:\.\d+)?)s/i.exec(body);
+  if (m) return Math.ceil((Number(m[1] ?? 0) * 60 + Number(m[2])) * 1000);
+  const seconds = Number(header);
+  return header && Number.isFinite(seconds) ? seconds * 1000 : null;
 }
 
 async function post(fetchFn: Fetch, url: string, headers: Record<string, string>, body: unknown, timeoutMs: number) {
@@ -85,7 +96,10 @@ async function post(fetchFn: Fetch, url: string, headers: Record<string, string>
     throw new ProviderError('other', e instanceof Error ? e.message : String(e));
   }
   const text = await res.text();
-  if (!res.ok) throw new ProviderError(classify(res.status, text), `HTTP ${res.status}: ${text.slice(0, 500)}`, res.status);
+  if (!res.ok) {
+    const wait = res.status === 429 ? retryAfter(res.headers.get('retry-after'), text) : null;
+    throw new ProviderError(classify(res.status, text), `HTTP ${res.status}: ${text.slice(0, 500)}`, res.status, wait);
+  }
   try {
     return JSON.parse(text);
   } catch {

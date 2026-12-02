@@ -33,7 +33,7 @@ const GOOD: Answer = {
 /** Leaves out line 1, so it fails the checks */
 const BAD: Answer = { schedule: null, changes: [], ignored: [], problems: [] };
 
-type Behavior = 'good' | 'bad' | 'not json' | FailureKind | { delay: number; then: Behavior };
+type Behavior = 'good' | 'bad' | 'not json' | FailureKind | { delay: number; then: Behavior } | { wait: number };
 
 /** A fake LLM that answers from a script per model, and a clock that moves with each call */
 function fake(script: Record<string, Behavior[]>, callMs = 5000) {
@@ -46,6 +46,7 @@ function fake(script: Record<string, Behavior[]>, callMs = 5000) {
     let b: Behavior = script[config.id]?.shift() ?? 'good';
     now += callMs;
     while (typeof b === 'object') {
+      if ('wait' in b) throw new ProviderError('rate-minute', `HTTP 429: try again in ${b.wait / 1000}s`, 429, b.wait);
       now += b.delay;
       b = b.then;
     }
@@ -55,11 +56,16 @@ function fake(script: Record<string, Behavior[]>, callMs = 5000) {
     if (b === 'not json') return { text: '{"schedule": nul', usage: { input: 3000, output: 9, thinking: null }, finish: 'MAX_TOKENS' };
     throw new ProviderError(b, `HTTP fake: ${b}${b === 'rate-day' ? ' per day' : ''}`);
   };
-  return { call, calls, clock: () => now, advance: (ms: number) => (now += ms) };
+  const sleeps: number[] = [];
+  const sleep = async (ms: number) => {
+    sleeps.push(ms);
+    now += ms;
+  };
+  return { call, calls, sleeps, sleep, clock: () => now, advance: (ms: number) => (now += ms) };
 }
 
 const run = (f: ReturnType<typeof fake>, file?: AnswerFile, state: ModelState = {}, chains: ModelConfig[][] = DEFAULT_CHAINS) =>
-  interpret({ doc: DOC, file: file ?? emptyAnswerFile('alert', 'abc', FETCHED), state, chains, call: f.call, clock: f.clock });
+  interpret({ doc: DOC, file: file ?? emptyAnswerFile('alert', 'abc', FETCHED), state, chains, call: f.call, clock: f.clock, sleep: f.sleep });
 
 const [HYDROGEN, LITE] = DEFAULT_CHAINS[0].map((m) => m.id);
 const [BIG, SMALL] = DEFAULT_CHAINS[1].map((m) => m.id);
@@ -138,6 +144,33 @@ describe('interpret', () => {
     expect(state[HYDROGEN].coolUntil).toBeNull();
     expect(file.results.find((r) => r.chain === 0)?.model).toBe(LITE);
     expect(triesFor(file, HYDROGEN)).toBe(0);
+  });
+
+  it('waits out a short per-minute limit and calls the same model again, without counting the refused call', async () => {
+    const f = fake({ [BIG]: ['bad', { wait: 6200 }, 'good'] });
+    const { file, state } = await run(f);
+    expect(f.calls.filter((c) => c === BIG)).toHaveLength(3);
+    expect(f.calls).not.toContain(SMALL);
+    expect(f.sleeps).toEqual([6700]);
+    expect(file.results.filter((r) => r.chain === 1).map((r) => [r.model, r.errors.length > 0])).toEqual([
+      [BIG, true],
+      [BIG, false],
+    ]);
+    expect(file.attempts.filter((a) => a.chain === 1).map((a) => a.outcome)).toEqual(['failed checks', 'passed']);
+    expect(state[BIG].calls).toBe(2);
+    expect(file.done).toBe(true);
+  });
+
+  it('waits for a per-minute limit only once per model per run, and not for long', async () => {
+    for (const script of [[{ wait: 5000 }, { wait: 5000 }], [{ wait: 60_000 }]] as Behavior[][]) {
+      const f = fake({ [BIG]: script });
+      const { file } = await run(f);
+      expect(f.sleeps.length).toBeLessThanOrEqual(1);
+      expect(file.attempts.filter((a) => a.chain === 1).map((a) => [a.model, a.outcome])).toEqual([
+        [BIG, 'rate-minute'],
+        [SMALL, 'passed'],
+      ]);
+    }
   });
 
   it('retries a model whose answer fails the checks, then moves on after 3 tries', async () => {
