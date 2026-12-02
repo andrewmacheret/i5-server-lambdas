@@ -34,6 +34,7 @@ export interface Email {
   at: number;
   subject: string;
   body: string;
+  html: string;
 }
 
 export class World {
@@ -88,7 +89,7 @@ export class World {
         const parsed = parseDocumentKey(key);
         if (parsed?.file === 'document.json') await interpretKey(this.store, key, this.call, () => this.now);
         if (key === KEYS.active || parsed?.file === 'answer.json' || parsed?.file === 'override.json') {
-          await publish(this.store, async (subject, body) => void this.emails.push({ at: this.now, subject, body }), this.now);
+          await publish(this.store, async (subject, body, html) => void this.emails.push({ at: this.now, subject, body, html }), this.now);
         }
       }
     }

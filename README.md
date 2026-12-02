@@ -16,7 +16,7 @@ Three Lambdas share the private S3 bucket `andrewmacheret-i5`. Each runs when th
 
 1. **`I5Express` refreshes** every 15 minutes (EventBridge rule `I5ExpressRefresh`). It reads WSDOT's page, alerts and travel times, and never calls an LLM. A new page version or express lane alert is saved as `document.json` under its hash. `active.json` lists what's up now, and only changes when that does (or the day changes).
 2. **`I5ExpressInterpret`** runs when a `document.json` is written. It asks both model chains for an answer, checks each one, and saves everything to `answer.json`. It makes at most 4 model calls a run. If a chain still has no answer, the next refresh starts it again, for up to 24 hours.
-3. **`I5ExpressPublish`** runs when `active.json`, an `answer.json` or an `override.json` is written. It works out the timeline, saves `published.json`, and emails a review through SES (from `i5@andrewmacheret.com`, in a fixed-width font so the diff lines up) when something changed for drivers or a document was read for the first time (at most 12 emails a day).
+3. **`I5ExpressPublish`** runs when `active.json`, an `answer.json` or an `override.json` is written. It works out the timeline, saves `published.json`, and emails a review through SES (from `i5@andrewmacheret.com`) when something changed for drivers or a document was read for the first time (at most 12 emails a day).
 
 `I5Express` also serves the API from `published.json`. Both Interpret and Publish have reserved concurrency 1, so runs never overlap.
 
@@ -83,7 +83,7 @@ Badges are sent with `Cache-Control: no-cache` and an ETag, so GitHub's image pr
 
 ## Correcting a reading
 
-Each review email shows the whole simplified page or alert with its line numbers, marking lines removed (`-`) and added (`+`) since the last version, then what the models read from it. It ends with the commands for its document. In short:
+Each review email shows the whole simplified page or alert with its old and new line numbers, marking lines removed (`-`, red) and added (`+`, green) since the last version, with the changed words highlighted in modified lines and a list of the lines added, removed and modified. Then it shows what the models read, and every model call grouped by run. It ends with the commands for its document. In short:
 
 ```
 aws s3 cp s3://andrewmacheret-i5/pages/<hash>/answer.json answer.json --profile personal

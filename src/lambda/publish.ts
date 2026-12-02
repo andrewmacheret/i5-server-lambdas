@@ -6,7 +6,8 @@ import { DEFAULT_CHAINS } from '../llm/models.ts';
 import type { ModelConfig } from '../llm/providers.ts';
 import { type ReadDocument, resolve } from '../timeline/resolve.ts';
 import { alertLink } from '../wsdot/alerts.ts';
-import { composeEmail, type DocumentReport, emailHtml } from './email.ts';
+import { composeEmail, type DocumentReport } from './email.ts';
+import { type Block, renderHtml, renderText } from './render.ts';
 import { GIVE_UP_AFTER } from './refresh.ts';
 import { type ActiveState, type AnswerFile, EMPTY_PUBLISH, passing, type PublishState } from './state.ts';
 import { getJson, KEYS, putJson, S3Store, type Store } from './store.ts';
@@ -17,7 +18,7 @@ import { getJson, KEYS, putJson, S3Store, type Store } from './store.ts';
 /** Emails a day, so a page that keeps changing can't flood the inbox */
 export const EMAILS_PER_DAY = 12;
 
-export type Send = (subject: string, body: string) => Promise<void>;
+export type Send = (subject: string, text: string, html: string) => Promise<void>;
 
 interface Loaded {
   read: ReadDocument;
@@ -126,8 +127,10 @@ export async function publish(store: Store, send: Send, now: number): Promise<Pu
     if (state.emailDay !== today) Object.assign(state, { emailDay: today, emailsToday: 0 });
     if (state.emailsToday < EMAILS_PER_DAY) {
       state.emailsToday++;
-      const last = state.emailsToday === EMAILS_PER_DAY;
-      await send(email.subject, last ? `${email.body}\n\nThis is the last email today. More changes will still publish.\n` : email.body);
+      const last: Block[] =
+        state.emailsToday === EMAILS_PER_DAY ? [{ kind: 'para', line: [{ text: 'This is the last email today. More changes will still publish.', bold: true }] }] : [];
+      const blocks = [...email.blocks, ...last];
+      await send(email.subject, renderText(blocks), renderHtml(blocks));
     }
   }
   state.emailed = [...state.emailed, ...fresh.map((e) => e.key)].slice(-200);
@@ -146,7 +149,7 @@ export function createHandler(store: Store, send: Send, clock: () => number = Da
 
 const ses = new SESv2Client({});
 
-export const sesSend: Send = async (subject, body) => {
+export const sesSend: Send = async (subject, text, html) => {
   await ses.send(
     new SendEmailCommand({
       FromEmailAddress: `I-5 Express <${process.env.REVIEW_FROM}>`,
@@ -154,7 +157,7 @@ export const sesSend: Send = async (subject, body) => {
       Content: {
         Simple: {
           Subject: { Data: subject, Charset: 'UTF-8' },
-          Body: { Text: { Data: body, Charset: 'UTF-8' }, Html: { Data: emailHtml(body), Charset: 'UTF-8' } },
+          Body: { Text: { Data: text, Charset: 'UTF-8' }, Html: { Data: html, Charset: 'UTF-8' } },
         },
       },
     }),

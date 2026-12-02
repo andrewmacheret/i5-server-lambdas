@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Seattle from '../src/core/seattle.ts';
 import { doubtsAt, statusAt } from '../src/core/timeline.ts';
 import { loadStatus, statusBody } from '../src/lambda/api.ts';
-import { emailHtml, lineDiff } from '../src/lambda/email.ts';
+import { documentDiff, lineDiff } from '../src/lambda/diff.ts';
+import { renderHtml } from '../src/lambda/render.ts';
 import { EMAILS_PER_DAY } from '../src/lambda/publish.ts';
 import type { ModelState, RefreshState } from '../src/lambda/state.ts';
 import { getJson, KEYS } from '../src/lambda/store.ts';
@@ -276,32 +277,49 @@ describe('emails', () => {
     const first = new World(QUIET - 120 * MINUTE);
     first.html = pageHtml(OLD);
     await first.tick();
-    expect(first.emails[0].body).toContain('The whole page (the server has no earlier version to compare)');
+    expect(first.emails[0].body).toContain('The whole page\n\nThe server has no earlier version to compare.');
 
     const w = await afterOldPage(QUIET);
     await w.tick(QUIET);
-    const body = w.emails.at(-1)!.body;
-    expect(body).toContain(`What changed since the last version (${documentHash(OLD).slice(0, 8)}): - removed, + added`);
+    const { body, html } = w.emails.at(-1)!;
+    expect(body).toContain(`What changed since the last version (${documentHash(OLD).slice(0, 8)})`);
     const lines = numberedLines(DOCUMENTS[NEW].text);
-    const width = String(lines.length).length;
-    lines.forEach((text, i) => expect(body).toMatch(new RegExp(`^  ${String(i + 1).padStart(width)} [ +] ${escape(text)}$`, 'm')));
-    expect(body).toMatch(/^ {2} +- \S/m);
-    expect(body).toMatch(/^ {2} *\d+ \+ \S/m);
+    // Every line of the new version is there with its number, then a summary
+    lines.forEach((text, i) => expect(body).toMatch(new RegExp(`^ +(\\d+ +)?${i + 1} [ +] ${escape(text)}$`, 'm')));
+    expect(body).toMatch(/^ {2}Lines added: (none|[\d, -]+)$/m);
+    expect(body).toMatch(/^ {2}Lines removed: (none|[\d, -]+ \(old line numbers\))$/m);
+    expect(body).toMatch(/^ {2}Lines modified: (none|\d.*)$/m);
+    expect(html).toContain('Lines modified:</span>');
+    // Each model call on its own line, under the run it was in
+    expect(body).toMatch(/^Run at Tue, Dec 1 12:00 PM$/m);
   });
 });
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-describe('emailHtml', () => {
-  it('keeps the text as is in a fixed-width font, escaped, with clickable links', () => {
-    const html = emailHtml('  17 + - Dec. 11 <b> & more\nThe page: https://andrewmacheret.com/projects/i5/\n');
-    expect(html).toContain('<pre style="font-family: Menlo');
-    expect(html).toContain('  17 + - Dec. 11 &lt;b&gt; &amp; more\n');
-    expect(html).toContain('<a href="https://andrewmacheret.com/projects/i5/">https://andrewmacheret.com/projects/i5/</a>');
+describe('documentDiff', () => {
+  it('pairs removed and added lines that read alike as modified, marking the words that changed', () => {
+    const before = ['# Closures', '- Friday, Dec. 4', '- Wednesday, Dec. 2', 'Visit the project page.'];
+    const after = ['# Closures', '- Friday, Dec. 4', '- Friday, Dec. 11', '- Wednesday, Dec. 2 (lanes close at 10 p.m.)', '- Thursday, Dec. 3', 'See the map.'];
+    const d = documentDiff(before, after);
+    expect(d.modified).toEqual([{ old: 3, new: 4 }]);
+    expect(d.added).toEqual([3, 5, 6]);
+    expect(d.removed).toEqual([4]);
+    const modified = d.rows.find((r) => r.op === '+' && r.new === 4)!;
+    expect(modified.words!.filter((p) => p.changed).map((p) => p.text).join('')).toBe('(lanes close at 10 p.m.)');
+    expect(d.rows.find((r) => r.op === '-' && r.old === 3)!.words!.some((p) => p.changed)).toBe(false);
+    expect(d.rows.map((r) => [r.op, r.old, r.new])).toEqual([
+      [' ', 1, 1],
+      [' ', 2, 2],
+      ['-', 3, null],
+      ['-', 4, null],
+      ['+', null, 3],
+      ['+', null, 4],
+      ['+', null, 5],
+      ['+', null, 6],
+    ]);
   });
-});
 
-describe('lineDiff', () => {
   it('keeps every line, numbering the new version, with removals before additions', () => {
     expect(lineDiff(['a', 'b', 'c', 'd'], ['a', 'B', 'c', 'd', 'e'])).toEqual([
       { op: ' ', text: 'a', n: 1 },
@@ -313,6 +331,19 @@ describe('lineDiff', () => {
     ]);
     expect(lineDiff([], ['x'])).toEqual([{ op: '+', text: 'x', n: 1 }]);
     expect(lineDiff(['x'], [])).toEqual([{ op: '-', text: 'x', n: null }]);
+  });
+});
+
+describe('renderHtml', () => {
+  it("escapes text, makes links clickable, and leaves text and page colors to the mail app's own theme", () => {
+    const html = renderHtml([
+      { kind: 'para', line: ['a <b> & ', { text: 'https://example.com/?a=1&b=2', link: 'https://example.com/?a=1&b=2' }] },
+      { kind: 'diff', diff: documentDiff(['one'], ['one', 'two']), compared: true },
+    ]);
+    expect(html).toContain('a &lt;b&gt; &amp; <a href="https://example.com/?a=1&amp;b=2">');
+    expect(html).toContain('<meta name="color-scheme" content="light dark">');
+    expect(html).not.toMatch(/[^-]color: #(fff|000)|background(-color)?: #/i);
+    expect(html).toContain('rgba(46, 160, 67, 0.16)');
   });
 });
 
