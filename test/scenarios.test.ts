@@ -290,6 +290,10 @@ describe('emails', () => {
     expect(body).toMatch(/^ {2}Lines removed: (none|[\d, -]+ \(old line numbers\))$/m);
     expect(body).toMatch(/^ {2}Lines modified: (none|\d.*)$/m);
     expect(html).toContain('Lines modified:</span>');
+    // What the models read and left out are collapsed in mail apps that support it
+    expect(html).toMatch(/<details[^>]*><summary[^>]*>What the models read \(weekly schedule, \d+ notices?\)<\/summary>/);
+    expect(html).toMatch(/<details[^>]*><summary[^>]*>Lines the models left out \(\d+\)<\/summary>/);
+    expect(html).not.toMatch(/<details[^>]* open/);
     // Each model call on its own line, under the run it was in
     expect(body).toMatch(/^Run at Tue, Dec 1 12:00 PM$/m);
   });
