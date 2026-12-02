@@ -83,7 +83,7 @@ Badges are sent with `Cache-Control: no-cache` and an ETag, so GitHub's image pr
 
 ## Correcting a reading
 
-Each review email ends with the commands for its document. In short:
+Each review email shows the whole simplified page or alert with its line numbers, marking lines removed (`-`) and added (`+`) since the last version, then what the models read from it. It ends with the commands for its document. In short:
 
 ```
 aws s3 cp s3://andrewmacheret-i5/pages/<hash>/answer.json answer.json --profile personal

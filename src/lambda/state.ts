@@ -106,6 +106,8 @@ export interface PublishState {
   emailed: string[];
   emailDay: string;
   emailsToday: number;
+  /** The current and last version of the page ("page") and each alert ("alert:<id>"), for the email's diff */
+  versions: Record<string, { hash: string; previous: string | null }>;
 }
 
-export const EMPTY_PUBLISH: PublishState = { noticePage: null, emailed: [], emailDay: '', emailsToday: 0 };
+export const EMPTY_PUBLISH: PublishState = { noticePage: null, emailed: [], emailDay: '', emailsToday: 0, versions: {} };

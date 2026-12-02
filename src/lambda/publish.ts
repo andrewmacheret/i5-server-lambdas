@@ -33,9 +33,11 @@ async function load(
   chains: ModelConfig[][],
   window?: { start: number | null; end: number | null },
   alertId?: number,
+  previousHash: string | null = null,
 ): Promise<Loaded | null> {
   const doc = await getJson<Document>(store, KEYS.document(kind, hash));
   if (!doc) return null;
+  const previousDoc = previousHash ? await getJson<Document>(store, KEYS.document(kind, previousHash)) : null;
   const file = await getJson<AnswerFile>(store, KEYS.answer(kind, hash));
   const override = await getJson<Answer>(store, KEYS.override(kind, hash));
   const good = passing(file).sort((a, b) => a.chain - b.chain || a.at - b.at);
@@ -63,6 +65,7 @@ async function load(
       file,
       override: override ? { answer: override, ...checkAnswer(doc, override) } : null,
       chains: chains.map((c) => c.map((m) => m.id)),
+      previous: previousDoc ? { hash: previousHash!, doc: previousDoc } : null,
     },
   };
 }
@@ -74,7 +77,16 @@ export async function publish(store: Store, send: Send, now: number): Promise<Pu
   const state: PublishState = { ...EMPTY_PUBLISH, ...(await getJson<PublishState>(store, KEYS.publishState)) };
   const before = await getJson<Published>(store, KEYS.published);
 
-  const page = active.page ? await load(store, 'page', active.page.hash, active.page.firstSeen, now, chains) : null;
+  // Remember the version before each current one, so the email can show what changed
+  const versions: PublishState['versions'] = {};
+  const track = (key: string, hash: string, fallback: string | null = null) => {
+    const old = state.versions[key];
+    versions[key] = !old ? { hash, previous: fallback !== hash ? fallback : null } : old.hash === hash ? old : { hash, previous: old.hash };
+    return versions[key].previous;
+  };
+  const previousPage = active.page ? track('page', active.page.hash, state.noticePage) : null;
+
+  const page = active.page ? await load(store, 'page', active.page.hash, active.page.firstSeen, now, chains, undefined, undefined, previousPage) : null;
   let previous: Loaded | null = null;
   if (page && !page.read.answers.length && state.noticePage && state.noticePage !== page.read.hash) {
     const doc = await getJson<Document>(store, KEYS.document('page', state.noticePage));
@@ -82,9 +94,11 @@ export async function publish(store: Store, send: Send, now: number): Promise<Pu
   }
   const alerts: Loaded[] = [];
   for (const a of active.alerts) {
-    const loaded = await load(store, 'alert', a.hash, a.firstSeen, now, chains, { start: a.start, end: a.end }, a.id);
+    const previousAlert = track(`alert:${a.id}`, a.hash);
+    const loaded = await load(store, 'alert', a.hash, a.firstSeen, now, chains, { start: a.start, end: a.end }, a.id, previousAlert);
     if (loaded) alerts.push(loaded);
   }
+  state.versions = versions;
 
   const published = resolve({
     now,
