@@ -155,7 +155,7 @@ function documentBlocks(r: DocumentReport, input: EmailInput): Block[] {
   out.push({ kind: 'para', line: facts });
   out.push(...changesBlocks(r));
 
-  out.push({ kind: 'heading', text: 'What the models read' });
+  out.push({ kind: 'heading', text: 'Reading' });
   if (read.status === 'failed') {
     out.push({
       kind: 'para',
@@ -180,10 +180,11 @@ function documentBlocks(r: DocumentReport, input: EmailInput): Block[] {
 
   const main = read.answers[0]?.answer;
   if (main) {
-    if (main.schedule) out.push({ kind: 'heading', text: 'Weekly schedule' }, list(scheduleLines(toSchedule(main.schedule))));
-    out.push({ kind: 'heading', text: main.changes.length ? 'Notices' : 'Notices: none' });
+    const reading: Block[] = [];
+    if (main.schedule) reading.push({ kind: 'heading', text: 'Weekly schedule' }, list(scheduleLines(toSchedule(main.schedule))));
+    reading.push({ kind: 'heading', text: main.changes.length ? 'Notices' : 'Notices: none' });
     if (main.changes.length) {
-      out.push({
+      reading.push({
         kind: 'list',
         items: main.changes.map((c, i) => {
           const certainty =
@@ -198,11 +199,18 @@ function documentBlocks(r: DocumentReport, input: EmailInput): Block[] {
         }),
       });
     }
+    const n = main.changes.length;
+    const what = [main.schedule ? 'weekly schedule' : '', `${n} ${n === 1 ? 'notice' : 'notices'}`].filter(Boolean).join(', ');
+    out.push({ kind: 'details', summary: `What the models read (${what})`, blocks: reading });
+    if (main.problems.length) out.push({ kind: 'heading', text: 'Problems the model noted' }, list(main.problems));
     const lines = numberedLines(doc.text);
     if (main.ignored.length) {
-      out.push({ kind: 'heading', text: 'Lines left out' }, list(main.ignored.map((n) => [muted(`${n}: `), lines[n - 1] ?? ''])));
+      out.push({
+        kind: 'details',
+        summary: `Lines the models left out (${main.ignored.length})`,
+        blocks: [list(main.ignored.map((n) => [muted(`${n}: `), lines[n - 1] ?? '']))],
+      });
     }
-    if (main.problems.length) out.push({ kind: 'heading', text: 'Problems the model noted' }, list(main.problems));
   }
 
   if (file && (file.results.length || file.attempts.length)) out.push(...callsBlocks(file));

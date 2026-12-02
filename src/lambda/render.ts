@@ -28,6 +28,8 @@ export type Block =
   | { kind: 'list'; items: { line: Line; blocks?: Block[] }[] }
   | { kind: 'quote'; lines: string[] }
   | { kind: 'code'; lines: string[] }
+  /** A section the reader opens, collapsed by default in mail apps that support it (Gmail shows it open) */
+  | { kind: 'details'; summary: string; blocks: Block[] }
   /** A whole document, marked against its last version when there is one */
   | { kind: 'diff'; diff: DocumentDiff; compared: boolean };
 
@@ -65,6 +67,8 @@ function textBlock(b: Block, indent: string): string[] {
       return b.lines.map((l) => `${indent}| ${l}`);
     case 'code':
       return b.lines.map((l) => `${indent}  ${l}`);
+    case 'details':
+      return [indent + b.summary, ...b.blocks.flatMap((c) => ['', ...textBlock(c, `${indent}  `)])];
     case 'diff': {
       const width = String(Math.max(b.diff.rows.length, 1)).length;
       const num = (n: number | null) => (n === null ? ' '.repeat(width) : String(n).padStart(width));
@@ -138,6 +142,8 @@ function blockHtml(b: Block, depth = 0): string {
         .join('')}</ul>`;
     case 'quote':
       return `<blockquote style="margin: 6px 0; padding: 2px 0 2px 10px; border-left: 3px solid ${LINE}">${b.lines.map((l) => `<div>${escape(l)}</div>`).join('')}</blockquote>`;
+    case 'details':
+      return `<details style="margin: 14px 0"><summary style="font-size: 15px; font-weight: 600; cursor: pointer">${escape(b.summary)}</summary><div style="padding-left: 14px">${b.blocks.map((c) => blockHtml(c, depth)).join('')}</div></details>`;
     case 'code':
       return `<pre style="margin: 6px 0; padding: 10px; border-radius: 6px; background: rgba(128, 128, 128, 0.14); font-family: ${MONO}; font-size: 12px; white-space: pre-wrap; word-break: break-all">${b.lines.map(escape).join('\n')}</pre>`;
     case 'diff': {
