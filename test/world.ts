@@ -13,7 +13,7 @@ import type { Wsdot, WsdotTravelTime } from '../src/wsdot/sources.ts';
 import { approvedAnswer, cameraFeed, DOCUMENTS } from './support.ts';
 
 // The whole server in memory: S3 is a MemoryStore, each write starts the Lambda S3 would start,
-// and WSDOT, the models and SNS are fakes the test controls.
+// and WSDOT, the models and email are fakes the test controls.
 
 /** Which saved document a prompt is about, found by its numbered text */
 const BY_TEXT = new Map(Object.entries(DOCUMENTS).map(([name, doc]) => [numberLines(doc.text), name]));
