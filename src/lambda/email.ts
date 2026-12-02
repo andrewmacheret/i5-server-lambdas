@@ -6,7 +6,7 @@ import { differences, effectsOf, quote, type ReadDocument, timeline, toSchedule 
 import { numberedLines } from '../wsdot/simplify.ts';
 import type { AnswerFile } from './state.ts';
 
-// The review email. Plain text, so it reads the same in any mail app and in SNS's own format.
+// The review email. Written as plain text, and also sent as HTML in a fixed-width font so the diff lines up.
 
 export interface DocumentReport {
   doc: Document;
@@ -228,6 +228,14 @@ function reasons({ before, after, documents }: EmailInput): string[] {
     out.push("WSDOT changed its page. It hasn't been read yet, so the last version's notices count for now.");
   }
   return out;
+}
+
+/** The plain text email as HTML: the same text in a fixed-width font, with links you can click */
+export function emailHtml(body: string): string {
+  const escaped = body.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const linked = escaped.replace(/https?:\/\/[^\s)]+/g, (url) => `<a href="${url.replaceAll('"', '&quot;')}">${url}</a>`);
+  const style = "font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere";
+  return `<!DOCTYPE html>\n<html><body><pre style="${style}">${linked}</pre></body></html>\n`;
 }
 
 export function composeEmail(input: EmailInput): { subject: string; body: string } | null {

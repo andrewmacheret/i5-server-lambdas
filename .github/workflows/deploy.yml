@@ -15,7 +15,8 @@ permissions:
 env:
   RUNTIME: nodejs24.x
   STATE_BUCKET: andrewmacheret-i5
-  REVIEW_TOPIC_ARN: arn:aws:sns:us-east-1:515875352897:I5ExpressReview
+  REVIEW_FROM: i5@andrewmacheret.com
+  REVIEW_TO: andrew.macheret@gmail.com
   API_URL: https://i5.andrewmacheret.com
 
 jobs:
@@ -73,7 +74,7 @@ jobs:
           update I5ExpressInterpret --handler interpret.handler --timeout 300 --memory-size 512 \
             --environment "Variables={STATE_BUCKET=$STATE_BUCKET}"
           update I5ExpressPublish --handler publish.handler --timeout 60 --memory-size 1024 \
-            --environment "Variables={STATE_BUCKET=$STATE_BUCKET,REVIEW_TOPIC_ARN=$REVIEW_TOPIC_ARN}"
+            --environment "Variables={STATE_BUCKET=$STATE_BUCKET,REVIEW_FROM=$REVIEW_FROM,REVIEW_TO=$REVIEW_TO}"
           update I5Express --handler api.handler --timeout 30 --memory-size 1024 \
             --environment "Variables={STATE_BUCKET=$STATE_BUCKET}"
       # The same thing the 15 minute schedule sends. Fails the deploy if the new code can't read WSDOT's page.

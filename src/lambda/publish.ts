@@ -1,4 +1,4 @@
-import { PublishCommand, SNSClient } from '@aws-sdk/client-sns';
+import { SendEmailCommand, SESv2Client } from '@aws-sdk/client-sesv2';
 import { type Published, SOURCES } from '../core/models.ts';
 import * as Seattle from '../core/seattle.ts';
 import { type Answer, checkAnswer, type Document } from '../llm/answer.ts';
@@ -6,7 +6,7 @@ import { DEFAULT_CHAINS } from '../llm/models.ts';
 import type { ModelConfig } from '../llm/providers.ts';
 import { type ReadDocument, resolve } from '../timeline/resolve.ts';
 import { alertLink } from '../wsdot/alerts.ts';
-import { composeEmail, type DocumentReport } from './email.ts';
+import { composeEmail, type DocumentReport, emailHtml } from './email.ts';
 import { GIVE_UP_AFTER } from './refresh.ts';
 import { type ActiveState, type AnswerFile, EMPTY_PUBLISH, passing, type PublishState } from './state.ts';
 import { getJson, KEYS, putJson, S3Store, type Store } from './store.ts';
@@ -144,10 +144,21 @@ export function createHandler(store: Store, send: Send, clock: () => number = Da
   };
 }
 
-const sns = new SNSClient({});
+const ses = new SESv2Client({});
 
-export const snsSend: Send = async (subject, body) => {
-  await sns.send(new PublishCommand({ TopicArn: process.env.REVIEW_TOPIC_ARN, Subject: subject.slice(0, 99), Message: body }));
+export const sesSend: Send = async (subject, body) => {
+  await ses.send(
+    new SendEmailCommand({
+      FromEmailAddress: `I-5 Express <${process.env.REVIEW_FROM}>`,
+      Destination: { ToAddresses: [process.env.REVIEW_TO ?? ''] },
+      Content: {
+        Simple: {
+          Subject: { Data: subject, Charset: 'UTF-8' },
+          Body: { Text: { Data: body, Charset: 'UTF-8' }, Html: { Data: emailHtml(body), Charset: 'UTF-8' } },
+        },
+      },
+    }),
+  );
 };
 
-export const handler = createHandler(new S3Store(process.env.STATE_BUCKET ?? ''), snsSend);
+export const handler = createHandler(new S3Store(process.env.STATE_BUCKET ?? ''), sesSend);

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Seattle from '../src/core/seattle.ts';
 import { doubtsAt, statusAt } from '../src/core/timeline.ts';
 import { loadStatus, statusBody } from '../src/lambda/api.ts';
-import { lineDiff } from '../src/lambda/email.ts';
+import { emailHtml, lineDiff } from '../src/lambda/email.ts';
 import { EMAILS_PER_DAY } from '../src/lambda/publish.ts';
 import type { ModelState, RefreshState } from '../src/lambda/state.ts';
 import { getJson, KEYS } from '../src/lambda/store.ts';
@@ -291,6 +291,15 @@ describe('emails', () => {
 });
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+describe('emailHtml', () => {
+  it('keeps the text as is in a fixed-width font, escaped, with clickable links', () => {
+    const html = emailHtml('  17 + - Dec. 11 <b> & more\nThe page: https://andrewmacheret.com/projects/i5/\n');
+    expect(html).toContain('<pre style="font-family: Menlo');
+    expect(html).toContain('  17 + - Dec. 11 &lt;b&gt; &amp; more\n');
+    expect(html).toContain('<a href="https://andrewmacheret.com/projects/i5/">https://andrewmacheret.com/projects/i5/</a>');
+  });
+});
 
 describe('lineDiff', () => {
   it('keeps every line, numbering the new version, with removals before additions', () => {
