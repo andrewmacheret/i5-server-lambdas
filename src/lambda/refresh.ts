@@ -15,8 +15,11 @@ import { getJson, KEYS, putJson, type Store } from './store.ts';
 // It never calls an LLM itself.
 
 const MINUTE = 60_000;
-/** How long to wait before giving Interpret another go at a document */
-export const RETRY_AFTER = 15 * MINUTE;
+/**
+ * How long to wait before giving Interpret another go at a document. Under the 15 minute
+ * schedule, so a run that ended a few seconds after the last refresh still gets the next one.
+ */
+export const RETRY_AFTER = 10 * MINUTE;
 /** Stop retrying a document this long after it first appeared */
 export const GIVE_UP_AFTER = 24 * 60 * MINUTE;
 /** The camera list rarely changes, so it's read once a day */

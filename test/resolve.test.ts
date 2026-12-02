@@ -128,6 +128,33 @@ describe('resolve', () => {
     expect(at(p, '2026-11-25T22:00')).toBe('northbound');
   });
 
+  it("uses a newer document's times when it moves an older document's closure", () => {
+    // WSDOT's alert says 9 p.m. Its page, changed later, says 10 p.m. for the same night
+    const alert = doc(answer([change('closed', [['2026-11-30T21:00', '2026-12-01T05:00'], ['2026-12-02T21:00', '2026-12-03T05:00']])], null), {
+      kind: 'alert',
+      hash: 'alert1',
+      firstSeen: NOW - 2 * 60 * 60_000,
+    });
+    const page = doc(answer([change('closed', [['2026-12-02T22:00', '2026-12-03T05:00']])]));
+    const p = resolve({ now: NOW, page, alerts: [alert] });
+    expectWellFormed(p);
+    expect(at(p, '2026-12-02T21:30')).toBe('northbound');
+    expect(at(p, '2026-12-02T22:00')).toBe('closed');
+    // The night only the alert mentions still counts
+    expect(at(p, '2026-11-30T21:30')).toBe('closed');
+    // An older document still wins where it came later
+    const older = { ...page, firstSeen: NOW - 3 * 60 * 60_000 };
+    expect(at(resolve({ now: NOW, page: older, alerts: [alert] }), '2026-12-02T21:30')).toBe('closed');
+  });
+
+  it("keeps an older document's long closure when a newer one only overlaps part of it", () => {
+    const page = doc(answer([change('closed', [['2026-11-27T23:00', '2026-11-30T04:00']])]), { firstSeen: NOW - 2 * 60 * 60_000 });
+    const alert = doc(answer([change('closed', [['2026-11-29T21:00', '2026-11-30T05:00']])], null), { kind: 'alert', hash: 'alert1', firstSeen: NOW });
+    const p = resolve({ now: NOW, page, alerts: [alert] });
+    expect(at(p, '2026-11-28T12:00')).toBe('closed');
+    expect(at(p, '2026-11-30T04:30')).toBe('closed');
+  });
+
   it('swaps in the weekend schedule for a holiday', () => {
     const p = resolve({ now: NOW, page: doc(answer([change('weekend_schedule', [['2026-11-26T00:00', '2026-11-28T00:00']])])), alerts: [] });
     expect(at(p, '2026-11-26T06:00')).toBe('closed');

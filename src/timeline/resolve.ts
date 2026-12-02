@@ -82,6 +82,21 @@ export function effectsOf(answer: Answer, rank: number): Effect[] {
   return out;
 }
 
+/**
+ * WSDOT sometimes moves a time on its page but not in an alert, like a 9 p.m. closure
+ * becoming 10 p.m. Where a newer document has the same kind of change over mostly the
+ * same hours (more than half of each span), the older span is dropped so the new times win.
+ */
+export function dropSuperseded(effects: Effect[]): Effect[] {
+  const overlap = (a: Effect, b: Effect) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
+  return effects.filter(
+    (old) =>
+      !effects.some(
+        (e) => e.rank > old.rank && e.kind === old.kind && 2 * overlap(e, old) > old.end - old.start && 2 * overlap(e, old) > e.end - e.start,
+      ),
+  );
+}
+
 /** Which effect decides a moment: the shortest span covering it, or none */
 function deciding(t: number, effects: Effect[]): Effect | null {
   let best: Effect | null = null;
@@ -254,7 +269,7 @@ export function resolve(input: ResolveInput): Published {
 
   const listed = pageForNotices?.answers[0].answer.schedule;
   const schedule = listed ? toSchedule(listed) : BUILT_IN_SCHEDULE;
-  const primary = docs.flatMap((d) => effectsOf(d.answers[0].answer, rank.get(d)!));
+  const primary = dropSuperseded(docs.flatMap((d) => effectsOf(d.answers[0].answer, rank.get(d)!)));
   const pieces = timeline(primary, schedule, horizon.start, horizon.end);
   const segments: Segment[] = [];
   for (const { start, end, status } of pieces) {
@@ -371,7 +386,7 @@ export function resolve(input: ResolveInput): Published {
   for (const doc of docs) {
     if (doc.answers.length < 2) continue;
     const alt = doc.answers[1];
-    const altEffects = docs.flatMap((d) => effectsOf(d === doc ? alt.answer : d.answers[0].answer, rank.get(d)!));
+    const altEffects = dropSuperseded(docs.flatMap((d) => effectsOf(d === doc ? alt.answer : d.answers[0].answer, rank.get(d)!)));
     const altSchedule = doc === pageForNotices && alt.answer.schedule ? toSchedule(alt.answer.schedule) : schedule;
     const other = timeline(altEffects, altSchedule, horizon.start, horizon.end);
     for (const d of differences(segments, other)) {
