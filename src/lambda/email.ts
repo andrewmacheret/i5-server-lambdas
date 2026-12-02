@@ -4,9 +4,11 @@ import type { Answer, AnswerChange, Document } from '../llm/answer.ts';
 import { momentMs } from '../llm/answer.ts';
 import { differences, effectsOf, quote, type ReadDocument, timeline, toSchedule } from '../timeline/resolve.ts';
 import { numberedLines } from '../wsdot/simplify.ts';
-import type { AnswerFile } from './state.ts';
+import { documentDiff, ranges } from './diff.ts';
+import type { Block, Line, Span } from './render.ts';
+import type { AnswerFile, Attempt } from './state.ts';
 
-// The review email. Written as plain text, and also sent as HTML in a fixed-width font so the diff lines up.
+// The review email, as blocks that render.ts draws as plain text and as HTML.
 
 export interface DocumentReport {
   doc: Document;
@@ -28,16 +30,21 @@ export interface EmailInput {
 
 const PAGE_URL = 'https://andrewmacheret.com/projects/i5/';
 const MAX_LINES = 25;
+/** Model calls this close together came from one run of the Interpret Lambda */
+const SAME_RUN = 5 * 60_000;
 
 const lower = (s: LaneStatus) => TITLES[s].toLowerCase();
 const at = (ms: number) => `${Format.shortDate(ms)} ${Format.clock(ms)}`;
 const range = (start: number, end: number) => `${at(start)} to ${at(end)}`;
-const indent = (text: string, by = '    ') => text.split('\n').map((l) => by + l).join('\n');
+const muted = (text: string): Span => ({ text, tone: 'muted' });
+const bold = (text: string): Span => ({ text, bold: true });
 
-function limited(lines: string[], what: string): string[] {
+function limited(lines: Line[], what: string): Line[] {
   if (lines.length <= MAX_LINES) return lines;
-  return [...lines.slice(0, MAX_LINES), `  ...and ${lines.length - MAX_LINES} more ${what}`];
+  return [...lines.slice(0, MAX_LINES), [muted(`...and ${lines.length - MAX_LINES} more ${what}`)]];
 }
+
+const list = (lines: Line[]): Block => ({ kind: 'list', items: lines.map((line) => ({ line })) });
 
 /** Stretches from now on where the lanes are now shown differently */
 export function driverChanges(before: Published | null, after: Published, now: number) {
@@ -49,10 +56,10 @@ export function driverChanges(before: Published | null, after: Published, now: n
     .filter((d) => d.end > d.start);
 }
 
-function scheduleText(s: WeeklySchedule): string {
+function scheduleLines(s: WeeklySchedule): Line[] {
   const part = (list: WeeklySchedule['weekday']) =>
     list.map((w) => `${TITLES[w.status]} ${timeLabel(w.start)} to ${timeLabel(w.end)}`).join(', ');
-  return `Weekdays: ${part(s.weekday)}\n  Weekends: ${part(s.weekend)}`;
+  return [[bold('Weekdays: '), part(s.weekday)], [bold('Weekends: '), part(s.weekend)]];
 }
 
 function spanText(c: AnswerChange): string[] {
@@ -62,65 +69,7 @@ function spanText(c: AnswerChange): string[] {
   });
 }
 
-function lineRefs(nums: number[]): string {
-  const sorted = [...new Set(nums)].sort((a, b) => a - b);
-  const parts: string[] = [];
-  for (let i = 0; i < sorted.length; i++) {
-    let j = i;
-    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
-    parts.push(i === j ? `${sorted[i]}` : `${sorted[i]}-${sorted[j]}`);
-    i = j;
-  }
-  return `${sorted.length === 1 ? 'line' : 'lines'} ${parts.join(', ')}`;
-}
-
-export interface DiffLine {
-  op: ' ' | '-' | '+';
-  text: string;
-  /** The line's number in the new version, or null for a removed line */
-  n: number | null;
-}
-
-/** Every line of both versions, marking the ones removed and added (a longest-common-subsequence diff) */
-export function lineDiff(before: string[], after: string[]): DiffLine[] {
-  const keep = Array.from({ length: before.length + 1 }, () => new Array<number>(after.length + 1).fill(0));
-  for (let i = before.length - 1; i >= 0; i--) {
-    for (let j = after.length - 1; j >= 0; j--) {
-      keep[i][j] = before[i] === after[j] ? keep[i + 1][j + 1] + 1 : Math.max(keep[i + 1][j], keep[i][j + 1]);
-    }
-  }
-  const out: DiffLine[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < before.length || j < after.length) {
-    if (i < before.length && j < after.length && before[i] === after[j]) {
-      out.push({ op: ' ', text: after[j], n: ++j });
-      i++;
-    } else if (i < before.length && (j === after.length || keep[i + 1][j] >= keep[i][j + 1])) {
-      out.push({ op: '-', text: before[i++], n: null });
-    } else {
-      out.push({ op: '+', text: after[j], n: ++j });
-    }
-  }
-  return out;
-}
-
-/** The whole document with its line numbers, marked against the last version when there is one */
-function changesSection(r: DocumentReport): string[] {
-  const what = r.read.kind === 'page' ? 'page' : 'alert';
-  const after = numberedLines(r.doc.text);
-  const before = r.previous ? numberedLines(r.previous.doc.text) : null;
-  const lines = before ? lineDiff(before, after) : after.map((text, i) => ({ op: ' ' as const, text, n: i + 1 }));
-  const width = String(after.length).length;
-  const out = [
-    before
-      ? `What changed since the last version (${r.previous!.hash.slice(0, 8)}): - removed, + added`
-      : `The whole ${what} (the server has no earlier version to compare)`,
-  ];
-  if (before && !lines.some((l) => l.op !== ' ')) out.push('  (no line changed, only blank lines or details outside the text)');
-  for (const l of lines) out.push(`  ${l.n === null ? ' '.repeat(width) : String(l.n).padStart(width)} ${l.op} ${l.text}`);
-  return out;
-}
+const lineRefs = (nums: number[]) => `${new Set(nums).size === 1 ? 'line' : 'lines'} ${ranges(nums)}`;
 
 /** The timeline one answer alone gives, for comparing two models */
 function soloTimeline(answer: Answer, published: Published) {
@@ -128,92 +77,150 @@ function soloTimeline(answer: Answer, published: Published) {
   return timeline(effectsOf(answer, 0), schedule, published.horizon.start, published.horizon.end);
 }
 
-function documentSection(r: DocumentReport, input: EmailInput): string {
-  const { doc, read, file, override } = r;
-  const out: string[] = [];
-  const folder = `s3://${input.bucket}/${read.kind === 'page' ? 'pages' : 'alerts'}/${read.hash}`;
-  const title =
-    read.kind === 'page'
-      ? `WSDOT's express lanes page changed (version ${read.hash.slice(0, 8)}, first seen ${at(read.firstSeen)})`
-      : `WSDOT alert ${doc.alert?.id} (${doc.alert?.category}, first seen ${at(read.firstSeen)})`;
-  out.push(title, '='.repeat(Math.min(title.length, 72)));
-  if (read.link) out.push(read.link);
-  if (doc.alert && (doc.alert.start !== null || doc.alert.end !== null)) {
-    out.push(`WSDOT shows it ${doc.alert.start !== null ? `from ${at(doc.alert.start)}` : ''}${doc.alert.end !== null ? ` to ${at(doc.alert.end)}` : ''}`);
+/** The whole document with its line numbers, marked against the last version when there is one */
+function changesBlocks(r: DocumentReport): Block[] {
+  const after = numberedLines(r.doc.text);
+  if (!r.previous) {
+    return [
+      { kind: 'heading', text: `The whole ${r.read.kind === 'page' ? 'page' : 'alert'}` },
+      { kind: 'para', line: [muted('The server has no earlier version to compare.')] },
+      { kind: 'diff', diff: documentDiff(after, after), compared: false },
+    ];
   }
-  out.push('', ...changesSection(r));
+  const diff = documentDiff(numberedLines(r.previous.doc.text), after);
+  const out: Block[] = [{ kind: 'heading', text: `What changed since the last version (${r.previous.hash.slice(0, 8)})` }];
+  if (!diff.rows.some((row) => row.op !== ' ')) out.push({ kind: 'para', line: [muted('No line changed, only blank lines or details outside the text.')] });
+  out.push({ kind: 'diff', diff, compared: true });
+  return out;
+}
 
+const OUTCOME_TONE: Record<Attempt['outcome'], Span['tone']> = {
+  passed: 'good',
+  'failed checks': 'bad',
+  rejected: 'bad',
+  other: 'bad',
+  overloaded: 'warn',
+  timeout: 'warn',
+  'rate-minute': 'warn',
+  'rate-day': 'warn',
+};
+
+/** Every model call, grouped by run, each with its errors on their own lines */
+function callsBlocks(file: AnswerFile): Block[] {
+  const runs: Attempt[][] = [];
+  for (const a of [...file.attempts].sort((x, y) => x.at - y.at)) {
+    const run = runs.at(-1);
+    if (run && a.at - run[0].at < SAME_RUN) run.push(a);
+    else runs.push([a]);
+  }
+  const tries = new Map<string, number>();
+  const out: Block[] = [{ kind: 'heading', text: 'How it was read' }];
+  for (const run of runs) {
+    out.push({ kind: 'label', text: `Run at ${at(run[0].at)}` });
+    out.push({
+      kind: 'list',
+      items: run.map((a) => {
+        const n = (tries.get(a.model) ?? 0) + 1;
+        tries.set(a.model, n);
+        const result = file.results.find((x) => x.model === a.model && x.at === a.at);
+        const time = result ? `, ${result.seconds.toFixed(1)}s` : '';
+        const errors = result ? result.errors : a.outcome === 'passed' || !a.detail ? [] : [a.detail];
+        const blocks: Block[] = [];
+        if (errors.length) blocks.push(list(errors.map((e) => [muted(e.trim())])));
+        if (result?.warnings.length) blocks.push(list(result.warnings.map((w) => [{ text: `Warning: ${w}`, tone: 'warn' }])));
+        return { line: [bold(a.model), `, call ${n}: `, { text: a.outcome, tone: OUTCOME_TONE[a.outcome], bold: true }, time], blocks };
+      }),
+    });
+  }
+  return out;
+}
+
+function documentBlocks(r: DocumentReport, input: EmailInput): Block[] {
+  const { doc, read, file, override } = r;
+  const folder = `s3://${input.bucket}/${read.kind === 'page' ? 'pages' : 'alerts'}/${read.hash}`;
+  const out: Block[] = [
+    {
+      kind: 'title',
+      text:
+        read.kind === 'page'
+          ? `WSDOT's express lanes page changed (version ${read.hash.slice(0, 8)})`
+          : `WSDOT alert ${doc.alert?.id} (${doc.alert?.category})`,
+    },
+  ];
+  const facts: (string | Span)[] = [muted(`First seen ${at(read.firstSeen)}`)];
+  if (doc.alert && (doc.alert.start !== null || doc.alert.end !== null)) {
+    facts.push(muted(`. WSDOT shows it ${doc.alert.start !== null ? `from ${at(doc.alert.start)}` : ''}${doc.alert.end !== null ? ` to ${at(doc.alert.end)}` : ''}`));
+  }
+  if (read.link) facts.push(muted('. '), { text: read.link, link: read.link });
+  out.push({ kind: 'para', line: facts });
+  out.push(...changesBlocks(r));
+
+  out.push({ kind: 'heading', text: 'What the models read' });
   if (read.status === 'failed') {
-    out.push('', "Couldn't read it. No model gave an answer that passed the checks, so the page shows a warning instead.");
+    out.push({
+      kind: 'para',
+      line: [{ text: "Couldn't read it. No model gave an answer that passed the checks, so the page shows a warning instead.", tone: 'bad', bold: true }],
+    });
   } else if (override) {
-    out.push('', 'Using your correction (override.json).');
-    for (const e of override.errors) out.push(`  Check failed: ${e}`);
+    out.push({ kind: 'para', line: [bold('Using your correction (override.json).')] });
+    if (override.errors.length) out.push(list(override.errors.map((e) => [{ text: `Check failed: ${e}`, tone: 'bad' }])));
   } else {
-    out.push('', `Read by ${read.answers.map((a) => a.model).join(' and ')}.`);
+    out.push({ kind: 'para', line: ['Read by ', bold(read.answers.map((a) => a.model).join(' and ')), '.'] });
+  }
+
+  if (read.answers.length >= 2) {
+    const [a, b] = read.answers;
+    const diffs = differences(soloTimeline(a.answer, input.after), soloTimeline(b.answer, input.after)).filter((d) => d.end > input.now);
+    if (!diffs.length) out.push({ kind: 'para', line: [{ text: `${a.model} and ${b.model} agree on every time.`, tone: 'good' }] });
+    else {
+      out.push({ kind: 'para', line: [{ text: `${a.model} and ${b.model} disagree.`, tone: 'warn', bold: true }, ' The page warns drivers during these times:'] });
+      out.push(list(limited(diffs.map((d) => `${range(Math.max(d.start, input.now), d.end)}: ${lower(d.a)} or ${lower(d.b)}`), 'times')));
+    }
   }
 
   const main = read.answers[0]?.answer;
   if (main) {
-    if (main.schedule) out.push('', 'Weekly schedule', `  ${scheduleText(toSchedule(main.schedule))}`);
-    out.push('', main.changes.length ? 'Notices' : 'Notices: none');
-    main.changes.forEach((c, i) => {
-      const certainty =
-        c.start_certainty === 'exact' && c.end_certainty === 'exact' ? '' : ` (start ${c.start_certainty}, end ${c.end_certainty})`;
-      out.push(`  ${i + 1}. ${c.title}: ${c.kind.replace('_', ' ')}${certainty}`);
-      for (const s of limited(spanText(c), 'times')) out.push(`       ${s}`);
-      out.push(`     From ${lineRefs(c.lines)}:`, indent(quote(read, c), '       | '));
-      if (c.note) out.push(`     Note: ${c.note}`);
-    });
+    if (main.schedule) out.push({ kind: 'heading', text: 'Weekly schedule' }, list(scheduleLines(toSchedule(main.schedule))));
+    out.push({ kind: 'heading', text: main.changes.length ? 'Notices' : 'Notices: none' });
+    if (main.changes.length) {
+      out.push({
+        kind: 'list',
+        items: main.changes.map((c, i) => {
+          const certainty =
+            c.start_certainty === 'exact' && c.end_certainty === 'exact' ? '' : ` (start ${c.start_certainty}, end ${c.end_certainty})`;
+          const blocks: Block[] = [
+            list(limited(spanText(c), 'times')),
+            { kind: 'para', line: [muted(`From ${lineRefs(c.lines)}:`)] },
+            { kind: 'quote', lines: quote(read, c).split('\n') },
+          ];
+          if (c.note) blocks.push({ kind: 'para', line: [muted('Note: '), c.note] });
+          return { line: [bold(`${i + 1}. ${c.title}`), `: ${c.kind.replace('_', ' ')}${certainty}`], blocks };
+        }),
+      });
+    }
     const lines = numberedLines(doc.text);
     if (main.ignored.length) {
-      out.push('', 'Lines left out');
-      for (const n of main.ignored) out.push(`  ${n}: ${(lines[n - 1] ?? '').slice(0, 160)}`);
+      out.push({ kind: 'heading', text: 'Lines left out' }, list(main.ignored.map((n) => [muted(`${n}: `), lines[n - 1] ?? ''])));
     }
-    if (main.problems.length) {
-      out.push('', 'Problems the model noted');
-      for (const p of main.problems) out.push(`  - ${p}`);
-    }
+    if (main.problems.length) out.push({ kind: 'heading', text: 'Problems the model noted' }, list(main.problems));
   }
 
-  // How each model did
-  if (file && (file.results.length || file.attempts.length)) {
-    out.push('', 'How it was read');
-    const tries = new Map<string, number>();
-    for (const a of file.attempts) {
-      const n = (tries.get(a.model) ?? 0) + 1;
-      tries.set(a.model, n);
-      const result = file.results.find((x) => x.model === a.model && x.at === a.at);
-      const time = result ? `, ${result.seconds.toFixed(1)}s` : '';
-      out.push(`  ${a.model}, call ${n}: ${a.outcome}${time}${a.detail && a.outcome !== 'passed' ? ` (${a.detail.slice(0, 200)})` : ''}`);
-      for (const w of result?.warnings ?? []) out.push(`    Warning: ${w}`);
-    }
-  }
-  if (read.answers.length >= 2) {
-    const [a, b] = read.answers;
-    const diffs = differences(soloTimeline(a.answer, input.after), soloTimeline(b.answer, input.after)).filter(
-      (d) => d.end > input.now,
-    );
-    if (!diffs.length) out.push('', `${a.model} and ${b.model} agree on every time.`);
-    else {
-      out.push('', `${a.model} and ${b.model} disagree. The page warns drivers during these times:`);
-      for (const d of limited(
-        diffs.map((d) => `  ${range(Math.max(d.start, input.now), d.end)}: ${lower(d.a)} or ${lower(d.b)}`),
-        'times',
-      )) {
-        out.push(d);
-      }
-    }
-  }
+  if (file && (file.results.length || file.attempts.length)) out.push(...callsBlocks(file));
 
   out.push(
-    '',
-    'To correct it',
-    `  aws s3 cp ${folder}/answer.json answer.json --profile personal`,
-    '  Copy the best "answer" from results into override.json and fix it, then:',
-    `  aws s3 cp override.json ${folder}/override.json --profile personal`,
-    `  To go back to the models' reading: aws s3 rm ${folder}/override.json --profile personal`,
+    { kind: 'heading', text: 'To correct it' },
+    {
+      kind: 'code',
+      lines: [
+        `aws s3 cp ${folder}/answer.json answer.json --profile personal`,
+        '# Copy the best "answer" from results into override.json and fix it, then:',
+        `aws s3 cp override.json ${folder}/override.json --profile personal`,
+        "# To go back to the models' reading:",
+        `aws s3 rm ${folder}/override.json --profile personal`,
+      ],
+    },
   );
-  return out.join('\n');
+  return out;
 }
 
 /** What happened since the last timeline, besides the documents the email covers */
@@ -230,15 +237,7 @@ function reasons({ before, after, documents }: EmailInput): string[] {
   return out;
 }
 
-/** The plain text email as HTML: the same text in a fixed-width font, with links you can click */
-export function emailHtml(body: string): string {
-  const escaped = body.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  const linked = escaped.replace(/https?:\/\/[^\s)]+/g, (url) => `<a href="${url.replaceAll('"', '&quot;')}">${url}</a>`);
-  const style = "font-family: Menlo, Consolas, 'Courier New', monospace; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere";
-  return `<!DOCTYPE html>\n<html><body><pre style="${style}">${linked}</pre></body></html>\n`;
-}
-
-export function composeEmail(input: EmailInput): { subject: string; body: string } | null {
+export function composeEmail(input: EmailInput): { subject: string; blocks: Block[] } | null {
   const changes = driverChanges(input.before, input.after, input.now);
   if (!changes.length && !input.documents.length) return null;
 
@@ -249,27 +248,30 @@ export function composeEmail(input: EmailInput): { subject: string; body: string
   else if (n) subject = `I-5 express lanes: ${n} ${n === 1 ? 'change' : 'changes'} for drivers`;
   else subject = 'I-5 express lanes: WSDOT update read, no change for drivers';
 
-  const out: string[] = [];
-  out.push('What changes for drivers');
-  if (!input.before) out.push('  This is the first timeline the server published.');
-  else if (!n) out.push('  Nothing. The lanes are shown the same as before.');
-  for (const line of limited(
-    changes.map((c) => `  ${range(c.start, c.end)}: now ${lower(c.b)}, was ${lower(c.a)}`),
-    'changes',
-  )) {
-    out.push(line);
+  const blocks: Block[] = [{ kind: 'heading', text: 'What changes for drivers' }];
+  if (!input.before) blocks.push({ kind: 'para', line: 'This is the first timeline the server published.' });
+  else if (!n) blocks.push({ kind: 'para', line: 'Nothing. The lanes are shown the same as before.' });
+  else {
+    blocks.push(
+      list(
+        limited(
+          changes.map((c) => [`${range(c.start, c.end)}: `, bold(`now ${lower(c.b)}`), `, was ${lower(c.a)}`]),
+          'changes',
+        ),
+      ),
+    );
+    for (const why of reasons(input)) blocks.push({ kind: 'para', line: [muted('Why: '), why] });
   }
-  if (n) for (const why of reasons(input)) out.push(`  Why: ${why}`);
 
   const doubts = input.after.doubts.filter((d) => d.end > input.now && d.start < input.now + 14 * 24 * 60 * 60_000);
   if (doubts.length) {
-    out.push('', 'Warnings drivers see in the next two weeks');
-    for (const d of limited(doubts.map((d) => `  ${range(Math.max(d.start, input.now), d.end)}: ${d.title}`), 'warnings')) {
-      out.push(d);
-    }
+    blocks.push(
+      { kind: 'heading', text: 'Warnings drivers see in the next two weeks' },
+      list(limited(doubts.map((d) => [`${range(Math.max(d.start, input.now), d.end)}: `, { text: d.title, tone: 'warn' }]), 'warnings')),
+    );
   }
 
-  for (const d of input.documents) out.push('', '', documentSection(d, input));
-  out.push('', '', `The page: ${PAGE_URL}`);
-  return { subject, body: `${out.join('\n')}\n` };
+  for (const d of input.documents) blocks.push(...documentBlocks(d, input));
+  blocks.push({ kind: 'para', line: [muted('The page: '), { text: PAGE_URL, link: PAGE_URL }] });
+  return { subject, blocks };
 }
