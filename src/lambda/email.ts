@@ -14,6 +14,8 @@ export interface DocumentReport {
   file: AnswerFile | null;
   override: { answer: Answer; errors: string[]; warnings: string[] } | null;
   chains: string[][];
+  /** The version before this one, if the server saw one */
+  previous: { hash: string; doc: Document } | null;
 }
 
 export interface EmailInput {
@@ -72,6 +74,54 @@ function lineRefs(nums: number[]): string {
   return `${sorted.length === 1 ? 'line' : 'lines'} ${parts.join(', ')}`;
 }
 
+export interface DiffLine {
+  op: ' ' | '-' | '+';
+  text: string;
+  /** The line's number in the new version, or null for a removed line */
+  n: number | null;
+}
+
+/** Every line of both versions, marking the ones removed and added (a longest-common-subsequence diff) */
+export function lineDiff(before: string[], after: string[]): DiffLine[] {
+  const keep = Array.from({ length: before.length + 1 }, () => new Array<number>(after.length + 1).fill(0));
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = after.length - 1; j >= 0; j--) {
+      keep[i][j] = before[i] === after[j] ? keep[i + 1][j + 1] + 1 : Math.max(keep[i + 1][j], keep[i][j + 1]);
+    }
+  }
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < before.length || j < after.length) {
+    if (i < before.length && j < after.length && before[i] === after[j]) {
+      out.push({ op: ' ', text: after[j], n: ++j });
+      i++;
+    } else if (i < before.length && (j === after.length || keep[i + 1][j] >= keep[i][j + 1])) {
+      out.push({ op: '-', text: before[i++], n: null });
+    } else {
+      out.push({ op: '+', text: after[j], n: ++j });
+    }
+  }
+  return out;
+}
+
+/** The whole document with its line numbers, marked against the last version when there is one */
+function changesSection(r: DocumentReport): string[] {
+  const what = r.read.kind === 'page' ? 'page' : 'alert';
+  const after = numberedLines(r.doc.text);
+  const before = r.previous ? numberedLines(r.previous.doc.text) : null;
+  const lines = before ? lineDiff(before, after) : after.map((text, i) => ({ op: ' ' as const, text, n: i + 1 }));
+  const width = String(after.length).length;
+  const out = [
+    before
+      ? `What changed since the last version (${r.previous!.hash.slice(0, 8)}): - removed, + added`
+      : `The whole ${what} (the server has no earlier version to compare)`,
+  ];
+  if (before && !lines.some((l) => l.op !== ' ')) out.push('  (no line changed, only blank lines or details outside the text)');
+  for (const l of lines) out.push(`  ${l.n === null ? ' '.repeat(width) : String(l.n).padStart(width)} ${l.op} ${l.text}`);
+  return out;
+}
+
 /** The timeline one answer alone gives, for comparing two models */
 function soloTimeline(answer: Answer, published: Published) {
   const schedule = answer.schedule ? toSchedule(answer.schedule) : (published.schedule ?? BUILT_IN_SCHEDULE);
@@ -91,6 +141,7 @@ function documentSection(r: DocumentReport, input: EmailInput): string {
   if (doc.alert && (doc.alert.start !== null || doc.alert.end !== null)) {
     out.push(`WSDOT shows it ${doc.alert.start !== null ? `from ${at(doc.alert.start)}` : ''}${doc.alert.end !== null ? ` to ${at(doc.alert.end)}` : ''}`);
   }
+  out.push('', ...changesSection(r));
 
   if (read.status === 'failed') {
     out.push('', "Couldn't read it. No model gave an answer that passed the checks, so the page shows a warning instead.");

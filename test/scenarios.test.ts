@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Seattle from '../src/core/seattle.ts';
 import { doubtsAt, statusAt } from '../src/core/timeline.ts';
 import { loadStatus, statusBody } from '../src/lambda/api.ts';
+import { lineDiff } from '../src/lambda/email.ts';
 import { EMAILS_PER_DAY } from '../src/lambda/publish.ts';
 import type { ModelState, RefreshState } from '../src/lambda/state.ts';
 import { getJson, KEYS } from '../src/lambda/store.ts';
 import { ProviderError } from '../src/llm/providers.ts';
 import { resolve } from '../src/timeline/resolve.ts';
-import { alertFixture, cameraFeed, approvedAnswer, approvedRead, documentHash, rawPage, seattleTime, stampTime } from './support.ts';
+import { numberedLines } from '../src/wsdot/simplify.ts';
+import { alertFixture, cameraFeed, approvedAnswer, approvedRead, DOCUMENTS, documentHash, rawPage, seattleTime, stampTime } from './support.ts';
 import { approved, type Behavior, World } from './world.ts';
 
 // What the server does when models fail, disagree or run out, and when WSDOT goes down.
@@ -268,6 +270,40 @@ describe('emails', () => {
     w.html = pageHtml(OLD);
     await w.tick(seattleTime('2026-12-02T08:15'));
     expect(w.emails).toHaveLength(EMAILS_PER_DAY + 1);
+  });
+
+  it('show the whole page with line numbers, marking what changed since the last version', async () => {
+    const first = new World(QUIET - 120 * MINUTE);
+    first.html = pageHtml(OLD);
+    await first.tick();
+    expect(first.emails[0].body).toContain('The whole page (the server has no earlier version to compare)');
+
+    const w = await afterOldPage(QUIET);
+    await w.tick(QUIET);
+    const body = w.emails.at(-1)!.body;
+    expect(body).toContain(`What changed since the last version (${documentHash(OLD).slice(0, 8)}): - removed, + added`);
+    const lines = numberedLines(DOCUMENTS[NEW].text);
+    const width = String(lines.length).length;
+    lines.forEach((text, i) => expect(body).toMatch(new RegExp(`^  ${String(i + 1).padStart(width)} [ +] ${escape(text)}$`, 'm')));
+    expect(body).toMatch(/^ {2} +- \S/m);
+    expect(body).toMatch(/^ {2} *\d+ \+ \S/m);
+  });
+});
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+describe('lineDiff', () => {
+  it('keeps every line, numbering the new version, with removals before additions', () => {
+    expect(lineDiff(['a', 'b', 'c', 'd'], ['a', 'B', 'c', 'd', 'e'])).toEqual([
+      { op: ' ', text: 'a', n: 1 },
+      { op: '-', text: 'b', n: null },
+      { op: '+', text: 'B', n: 2 },
+      { op: ' ', text: 'c', n: 3 },
+      { op: ' ', text: 'd', n: 4 },
+      { op: '+', text: 'e', n: 5 },
+    ]);
+    expect(lineDiff([], ['x'])).toEqual([{ op: '+', text: 'x', n: 1 }]);
+    expect(lineDiff(['x'], [])).toEqual([{ op: '-', text: 'x', n: null }]);
   });
 });
 
