@@ -6,7 +6,8 @@ import { makeSnapshot, nextText } from '../core/snapshot.ts';
 import { shown } from '../core/trust.ts';
 import { httpWsdot, type Wsdot } from '../wsdot/sources.ts';
 import { badge, type BadgeStyle, DEFAULT_LABEL } from './badge.ts';
-import { refresh } from './refresh.ts';
+import { readLog } from './log.ts';
+import { refresh, STUCK_AFTER } from './refresh.ts';
 import { type ActiveState, EMPTY_REFRESH, type ModelState, type RefreshState } from './state.ts';
 import { getJson, KEYS, S3Store, type Store } from './store.ts';
 
@@ -40,8 +41,6 @@ const NOINDEX = { 'X-Robots-Tag': 'noindex' };
 const HEALTHCHECK_MAX_AGE = 45 * MINUTE;
 // active.json changes every day, so Publish runs at least daily
 const PUBLISH_MAX_AGE = 26 * 60 * MINUTE;
-// A new page version or alert should be read within this long
-const PENDING_MAX_AGE = 60 * MINUTE;
 
 interface Check {
   name: string;
@@ -99,7 +98,7 @@ export async function healthcheckBody(store: Store, now: number) {
   );
   const docs = [...(published?.page ? [published.page] : []), ...(published?.alerts ?? [])];
   const failed = docs.filter((d) => d.status === 'failed');
-  const stuck = docs.filter((d) => d.status === 'pending' && now - d.firstSeen > PENDING_MAX_AGE);
+  const stuck = docs.filter((d) => d.status === 'pending' && now - d.firstSeen > STUCK_AFTER);
   checks.push(
     failed.length || stuck.length
       ? {
@@ -203,8 +202,18 @@ export function createHandler(store: Store, wsdot: Wsdot, clock: () => number = 
           const size = Math.min(256, Math.max(12, Number(q.size) || 20));
           return svgResponse(iconSvg(snap, size), headers['if-none-match']);
         }
-        default:
-          return json(404, { error: `Not found: ${path}. Try /status, /badge.svg, /icon.svg or /healthcheck` }, 'no-store');
+        case '/log': {
+          const page = await readLog(store, null);
+          return page ? json(200, page) : json(404, { error: 'Nothing logged yet' }, 'no-store');
+        }
+        default: {
+          const run = /^\/log\/(\d{13})$/.exec(path);
+          if (run) {
+            const page = await readLog(store, run[1]);
+            return page ? json(200, page) : json(404, { error: `No log entry ${run[1]}` }, 'no-store');
+          }
+          return json(404, { error: `Not found: ${path}. Try /status, /log, /badge.svg, /icon.svg or /healthcheck` }, 'no-store');
+        }
       }
     } catch (e) {
       console.error(e);

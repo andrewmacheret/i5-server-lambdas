@@ -16,7 +16,11 @@ Three Lambdas share the private S3 bucket `andrewmacheret-i5`. Each runs when th
 
 1. **`I5Express` refreshes** every 15 minutes (EventBridge rule `I5ExpressRefresh`). It reads WSDOT's page, alerts and travel times, and never calls an LLM. A new page version or express lane alert is saved as `document.json` under its hash. `active.json` lists what's up now, and only changes when that does (or the day changes).
 2. **`I5ExpressInterpret`** runs when a `document.json` is written. It asks both model chains for an answer, checks each one, and saves everything to `answer.json`. It makes at most 4 model calls a run. If a chain still has no answer, the next refresh starts it again, for up to 24 hours.
-3. **`I5ExpressPublish`** runs when `active.json`, an `answer.json` or an `override.json` is written. It works out the timeline, saves `published.json`, and emails a review through SES (from `i5@andrewmacheret.com`) when something changed for drivers or a document was read for the first time (at most 12 emails a day).
+3. **`I5ExpressPublish`** runs when `active.json`, an `answer.json` or an `override.json` is written. It works out the timeline and saves `published.json`. When something changed for drivers, or a document was read, couldn't be read, or got a correction, it adds a review to [the log](https://andrewmacheret.com/projects/i5/log). It only emails the review through SES (from `i5@andrewmacheret.com`, at most 12 a day) when something needs a look:
+   - the two model chains disagree about the lanes from now on
+   - no model could read a document
+   - a document is still unread an hour after it appeared, like when every model is failing
+   - a correction in `override.json` fails its checks
 
 `I5Express` also serves the API from `published.json`. Both Interpret and Publish have reserved concurrency 1, so runs never overlap.
 
@@ -68,6 +72,10 @@ The page also shows ⚠ when the server hasn't read WSDOT's page in 2 hours, or 
 
 Use `current.shown`, not `current.scheduled`, if you only want a direction when it's safe to trust.
 
+### Log
+
+`GET /log` returns the latest log entry, and `GET /log/<id>` an earlier one. Both return `entry` (`id`, `at`, `title`, `alarms`, `emailed`, and `blocks`, the review as headings, paragraphs, lists and diffs), plus `previous`, `next` and `latest` (each `id`, `at`, `title` and `alarms`, or null). [The log page](https://andrewmacheret.com/projects/i5/log) shows them, and the apps link to it from when WSDOT was last checked. Entries leave out the commands for correcting a reading and hide account IDs in model errors.
+
 ### Badge
 
 ```markdown
@@ -83,13 +91,13 @@ Badges are sent with `Cache-Control: no-cache` and an ETag, so GitHub's image pr
 
 ## Correcting a reading
 
-Each review email shows the whole simplified page or alert with its old and new line numbers, marking lines removed (`-`, red) and added (`+`, green) since the last version, with the changed words highlighted in modified lines and a list of the lines added, removed and modified. Then it shows what the models read, and every model call grouped by run. It ends with the commands for its document. In short:
+Each review shows the whole simplified page or alert with its old and new line numbers, marking lines removed (`-`, red) and added (`+`, green) since the last version, with the changed words highlighted in modified lines and a list of the lines added, removed and modified. Then it shows what the models read, and every model call grouped by run. The email version ends with the commands for its document. In short:
 
 ```
 aws s3 cp s3://andrewmacheret-i5/pages/<hash>/answer.json answer.json --profile personal
 ```
 
-Copy the best `answer` from `results` into `override.json`, fix it, and upload it next to `answer.json`. Publish runs right away, uses your answer instead of the models', and emails you whether it passed the checks. Delete `override.json` to go back to the models' reading.
+Copy the best `answer` from `results` into `override.json`, fix it, and upload it next to `answer.json`. Publish runs right away, uses your answer instead of the models', and logs it. You get an email if it fails the checks. Delete `override.json` to go back to the models' reading.
 
 ## S3 layout
 
@@ -101,7 +109,8 @@ Copy the best `answer` from `results` into `override.json`, fix it, and upload i
 | `live.json`, `sensors/history/<day>.json` | The latest travel times, and every reading by day |
 | `pages/<hash>/` | A page version: `page.html` as downloaded, `document.json` (the simplified text), `answer.json`, and `override.json` if you wrote one |
 | `alerts/<hash>/` | The same for an alert, with `alert.json` from WSDOT. The hash leaves out the alert's times, which WSDOT often moves. |
-| `published.json`, `publish-state.json` | The timeline the API serves, and which emails went out |
+| `published.json`, `publish-state.json` | The timeline the API serves, which events are logged, and emails sent today |
+| `log/index.json`, `log/<id>.json` | The log: the last 1000 entries' titles, and each entry |
 | `model-state.json`, `config/models.json` | Calls and cooldowns per model per day, and the model list if you changed it |
 | `unreadable.html` | The last page that was missing the parts the server looks for |
 
@@ -132,7 +141,7 @@ The workflow signs in to AWS with GitHub OIDC, using the IAM role `GitHubDeployI
 
 - `I5ExpressLambda` (the API and refresh) can read and write the bucket and read `/i5/wsdot-access-code` from SSM.
 - `I5ExpressInterpretLambda` can read and write `pages/*`, `alerts/*` and the model files, and read `/i5/gemini-api-key` and `/i5/groq-api-key`.
-- `I5ExpressPublishLambda` can read the bucket, write `published.json` and `publish-state.json`, and send email through SES from `i5@andrewmacheret.com`.
+- `I5ExpressPublishLambda` can read the bucket, write `published.json`, `publish-state.json` and `log/*`, and send email through SES from `i5@andrewmacheret.com`.
 
 Settings that aren't in git:
 

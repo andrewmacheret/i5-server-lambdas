@@ -6,16 +6,20 @@ import { DEFAULT_CHAINS } from '../llm/models.ts';
 import type { ModelConfig } from '../llm/providers.ts';
 import { type ReadDocument, resolve } from '../timeline/resolve.ts';
 import { alertLink } from '../wsdot/alerts.ts';
-import { composeEmail, type DocumentReport } from './email.ts';
+import { textHash } from '../llm/documents.ts';
+import { composeReview, type DocumentReport } from './email.ts';
+import { appendLog, logLink } from './log.ts';
 import { type Block, renderHtml, renderText } from './render.ts';
-import { GIVE_UP_AFTER } from './refresh.ts';
+import { GIVE_UP_AFTER, STUCK_AFTER } from './refresh.ts';
 import { type ActiveState, type AnswerFile, EMPTY_PUBLISH, passing, type PublishState } from './state.ts';
 import { getJson, KEYS, putJson, S3Store, type Store } from './store.ts';
 
 // Runs when active.json, an answer.json or an override.json is written. Works out the timeline,
-// saves published.json for the API, and emails Andrew when something changed for drivers.
+// saves published.json for the API, adds a log entry when something happened, and emails Andrew
+// when it needs a look: the models disagree, a document couldn't be read or is stuck, or his
+// correction fails its checks.
 
-/** Emails a day, so a page that keeps changing can't flood the inbox */
+/** Emails a day, so a problem that keeps coming back can't flood the inbox */
 export const EMAILS_PER_DAY = 12;
 
 export type Send = (subject: string, text: string, html: string) => Promise<void>;
@@ -23,6 +27,8 @@ export type Send = (subject: string, text: string, html: string) => Promise<void
 interface Loaded {
   read: ReadDocument;
   report: DocumentReport;
+  /** Of override.json, so a new correction is a new event */
+  overrideHash: string | null;
 }
 
 async function load(
@@ -40,7 +46,8 @@ async function load(
   if (!doc) return null;
   const previousDoc = previousHash ? await getJson<Document>(store, KEYS.document(kind, previousHash)) : null;
   const file = await getJson<AnswerFile>(store, KEYS.answer(kind, hash));
-  const override = await getJson<Answer>(store, KEYS.override(kind, hash));
+  const overrideText = await store.get(KEYS.override(kind, hash));
+  const override = overrideText === null ? null : (JSON.parse(overrideText) as Answer);
   const good = passing(file).sort((a, b) => a.chain - b.chain || a.at - b.at);
   // One answer per chain: the first that passed
   const answers = override
@@ -60,6 +67,7 @@ async function load(
   };
   return {
     read,
+    overrideHash: overrideText === null ? null : textHash(overrideText),
     report: {
       doc,
       read,
@@ -71,11 +79,20 @@ async function load(
   };
 }
 
+function eventKey({ read, overrideHash }: Loaded) {
+  if (read.status === 'pending') return `${read.hash}:stuck`;
+  const models = read.answers.map((a) => (a.model === 'reviewed' && overrideHash ? `reviewed@${overrideHash}` : a.model));
+  return `${read.hash}:${read.status}:${models.join(',')}`;
+}
+
 export async function publish(store: Store, send: Send, now: number): Promise<Published | null> {
   const active = await getJson<ActiveState>(store, KEYS.active);
   if (!active) return null;
   const chains = (await getJson<ModelConfig[][]>(store, KEYS.modelConfig)) ?? DEFAULT_CHAINS;
-  const state: PublishState = { ...EMPTY_PUBLISH, ...(await getJson<PublishState>(store, KEYS.publishState)) };
+  const saved = await getJson<PublishState & { emailed?: string[] }>(store, KEYS.publishState);
+  const { emailed, ...rest } = saved ?? {};
+  // publish-state.json called it "emailed" before the log
+  const state: PublishState = { ...EMPTY_PUBLISH, ...rest, logged: saved?.logged ?? emailed ?? [] };
   const before = await getJson<Published>(store, KEYS.published);
 
   // Remember the version before each current one, so the email can show what changed
@@ -110,30 +127,46 @@ export async function publish(store: Store, send: Send, now: number): Promise<Pu
   await putJson(store, KEYS.published, published);
   if (page?.read.answers.length) state.noticePage = page.read.hash;
 
-  // Email when the timeline changes, or the first time a document is answered, fails or is overridden
+  // Log when the timeline changes, or the first time a document is answered, fails, is overridden
+  // or is still unread after an hour
   const events = [page, ...alerts]
-    .filter((d): d is Loaded => d !== null && d.read.status !== 'pending')
-    .map((d) => ({ d, key: `${d.read.hash}:${d.read.status}:${d.read.answers.map((a) => a.model).join(',')}` }));
-  const fresh = events.filter((e) => !state.emailed.includes(e.key));
-  const email = composeEmail({
+    .filter((d): d is Loaded => d !== null && (d.read.status !== 'pending' || now - d.read.firstSeen > STUCK_AFTER))
+    .map((d) => ({ d, key: eventKey(d) }));
+  const fresh = events.filter((e) => !state.logged.includes(e.key));
+  const input = {
     before,
     after: published,
     now,
     documents: fresh.map((e) => e.d.report),
     bucket: process.env.STATE_BUCKET ?? 'andrewmacheret-i5',
-  });
-  if (email) {
-    const today = Seattle.day(now);
-    if (state.emailDay !== today) Object.assign(state, { emailDay: today, emailsToday: 0 });
-    if (state.emailsToday < EMAILS_PER_DAY) {
-      state.emailsToday++;
-      const last: Block[] =
-        state.emailsToday === EMAILS_PER_DAY ? [{ kind: 'para', line: [{ text: 'This is the last email today. More changes will still publish.', bold: true }] }] : [];
-      const blocks = [...email.blocks, ...last];
-      await send(email.subject, renderText(blocks), renderHtml(blocks));
+  };
+  const review = composeReview(input);
+  if (review) {
+    let emailed = false;
+    if (review.alarms.length) {
+      const today = Seattle.day(now);
+      if (state.emailDay !== today) Object.assign(state, { emailDay: today, emailsToday: 0 });
+      if (state.emailsToday < EMAILS_PER_DAY) {
+        state.emailsToday++;
+        emailed = true;
+      }
+    }
+    const entry = await appendLog(store, { at: now, title: review.title, alarms: review.alarms, emailed, blocks: review.blocks });
+    if (emailed) {
+      const full = composeReview({ ...input, commands: true })!;
+      const blocks: Block[] = [
+        { kind: 'heading', text: 'Why you got this email' },
+        { kind: 'list', items: review.alarms.map((a) => ({ line: a })) },
+        { kind: 'para', line: [{ text: 'On the log: ', tone: 'muted' }, { text: logLink(entry.id), link: logLink(entry.id) }] },
+        ...full.blocks,
+      ];
+      if (state.emailsToday === EMAILS_PER_DAY) {
+        blocks.push({ kind: 'para', line: [{ text: 'This is the last email today. Problems still go on the log.', bold: true }] });
+      }
+      await send(`I-5 express lanes: ${review.title}`, renderText(blocks), renderHtml(blocks));
     }
   }
-  state.emailed = [...state.emailed, ...fresh.map((e) => e.key)].slice(-200);
+  state.logged = [...state.logged, ...fresh.map((e) => e.key)].slice(-200);
   await putJson(store, KEYS.publishState, state);
   return published;
 }

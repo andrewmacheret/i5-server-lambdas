@@ -16,7 +16,7 @@ env:
   RUNTIME: nodejs24.x
   STATE_BUCKET: andrewmacheret-i5
   REVIEW_FROM: i5@andrewmacheret.com
-  REVIEW_TO: andrew.macheret@gmail.com
+  REVIEW_TO: andrew.macheret+i5@gmail.com
   API_URL: https://i5.andrewmacheret.com
 
 jobs:

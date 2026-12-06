@@ -26,6 +26,8 @@ export const KEYS = {
   modelState: 'model-state.json',
   modelConfig: 'config/models.json',
   sensorHistory: (day: string) => `sensors/history/${day}.json`,
+  logIndex: 'log/index.json',
+  log: (id: string) => `log/${id}.json`,
   folder: (kind: 'page' | 'alert', hash: string) => `${kind === 'page' ? 'pages' : 'alerts'}/${hash}`,
   document: (kind: 'page' | 'alert', hash: string) => `${KEYS.folder(kind, hash)}/document.json`,
   answer: (kind: 'page' | 'alert', hash: string) => `${KEYS.folder(kind, hash)}/answer.json`,

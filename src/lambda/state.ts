@@ -102,12 +102,15 @@ export type ModelState = Record<string, ModelHealth>;
 export interface PublishState {
   /** The last page version with an answer, used while a new one is being read */
   noticePage: string | null;
-  /** Document events already emailed, like "<hash>:answered:gemini-4-hydrogen,gpt-oss-120b" */
-  emailed: string[];
+  /**
+   * Document events already logged, like "<hash>:answered:gemini-4-hydrogen,gpt-oss-120b",
+   * "<hash>:answered:reviewed@<override hash>" or "<hash>:stuck"
+   */
+  logged: string[];
   emailDay: string;
   emailsToday: number;
   /** The current and last version of the page ("page") and each alert ("alert:<id>"), for the email's diff */
   versions: Record<string, { hash: string; previous: string | null }>;
 }
 
-export const EMPTY_PUBLISH: PublishState = { noticePage: null, emailed: [], emailDay: '', emailsToday: 0, versions: {} };
+export const EMPTY_PUBLISH: PublishState = { noticePage: null, logged: [], emailDay: '', emailsToday: 0, versions: {} };

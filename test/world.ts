@@ -1,6 +1,7 @@
 import type { Published } from '../src/core/models.ts';
 import { createHandler as apiHandler, type HttpEvent, type HttpResponse } from '../src/lambda/api.ts';
 import { interpretKey } from '../src/lambda/interpret.ts';
+import type { LogEntry, LogSummary } from '../src/lambda/log.ts';
 import { publish } from '../src/lambda/publish.ts';
 import type { ActiveState, AnswerFile, PublishState } from '../src/lambda/state.ts';
 import { getJson, KEYS, MemoryStore, parseDocumentKey } from '../src/lambda/store.ts';
@@ -103,5 +104,11 @@ export class World {
   published = () => getJson<Published>(this.store, KEYS.published);
   active = () => getJson<ActiveState>(this.store, KEYS.active);
   publishState = () => getJson<PublishState>(this.store, KEYS.publishState);
+  /** Every log entry, oldest first */
+  async log(): Promise<LogEntry[]> {
+    const index = (await getJson<LogSummary[]>(this.store, KEYS.logIndex)) ?? [];
+    return Promise.all(index.map(async (e) => (await getJson<LogEntry>(this.store, KEYS.log(e.id)))!));
+  }
+
   answerFile = (kind: 'page' | 'alert', hash: string) => getJson<AnswerFile>(this.store, KEYS.answer(kind, hash));
 }

@@ -3,7 +3,7 @@ import * as Seattle from '../src/core/seattle.ts';
 import { doubtsAt, statusAt } from '../src/core/timeline.ts';
 import { loadStatus, statusBody } from '../src/lambda/api.ts';
 import { documentDiff, lineDiff } from '../src/lambda/diff.ts';
-import { renderHtml } from '../src/lambda/render.ts';
+import { renderHtml, renderText } from '../src/lambda/render.ts';
 import { EMAILS_PER_DAY } from '../src/lambda/publish.ts';
 import type { ModelState, RefreshState } from '../src/lambda/state.ts';
 import { getJson, KEYS } from '../src/lambda/store.ts';
@@ -55,6 +55,13 @@ async function afterOldPage(now: number, behavior: Behavior = approved) {
   w.html = pageHtml(NEW);
   return w;
 }
+
+const PAGE_NAME = `WSDOT's page (version ${NEW_HASH.slice(0, 8)})`;
+/** override.json with a line that isn't in the text, so it fails its checks */
+const badOverride = (note: string) => {
+  const a = approvedAnswer(NEW);
+  return JSON.stringify({ ...a, ignored: [...a.ignored, 9999], problems: [note] });
+};
 
 const modelState = (w: World) => getJson<ModelState>(w.store, KEYS.modelState);
 const current = async (w: World, now = w.now) => statusBody(await loadStatus(w.store), now).current;
@@ -157,9 +164,19 @@ describe('two readings that disagree', () => {
     });
     expect(doubtsAt(p, seattleTime('2026-12-07T21:30')).filter((d) => d.source === 'models')).toEqual([]);
 
-    const body = w.emails.at(-1)!.body;
-    expect(body).toContain('gemini-4-hydrogen and gpt-oss-120b disagree');
+    expect(w.emails).toHaveLength(1);
+    const { subject, body } = w.emails[0];
+    const entry = (await w.log()).at(-1)!;
+    expect(subject).toBe('I-5 express lanes: The models disagree');
+    expect(body).toContain(`Why you got this email\n\n  gemini-4-hydrogen and gpt-oss-120b disagree on ${PAGE_NAME}`);
+    expect(body).toContain(`https://andrewmacheret.com/projects/i5/log?run=${entry.id}`);
     expect(body).toMatch(/Wed, Dec 2 9:00 PM to Wed, Dec 2 10:00 PM: closed or northbound/);
+    expect(body).toContain('aws s3 cp override.json');
+
+    expect(entry).toMatchObject({ title: 'The models disagree', alarms: [`gemini-4-hydrogen and gpt-oss-120b disagree on ${PAGE_NAME}`], emailed: true });
+    const text = renderText(entry.blocks);
+    expect(text).toMatch(/Wed, Dec 2 9:00 PM to Wed, Dec 2 10:00 PM: closed or northbound/);
+    expect(text).not.toContain('aws s3');
   });
 });
 
@@ -196,7 +213,8 @@ describe('a page version no model can read', () => {
     expect(await current(w)).toMatchObject({ verdict: 'uncertain', shown: null });
 
     expect(w.emails).toHaveLength(1);
-    expect(w.emails[0].subject).toBe("I-5 express lanes: couldn't read WSDOT's update");
+    expect(w.emails[0].subject).toBe("I-5 express lanes: Couldn't read WSDOT's update");
+    expect(w.emails[0].body).toContain(`No model could read ${PAGE_NAME}`);
     expect(w.emails[0].body).toContain('gpt-oss-20b, call 3: failed checks');
 
     const health = JSON.parse((await w.get('/healthcheck')).body);
@@ -218,8 +236,31 @@ describe('a page version no model can read', () => {
     expect(p.page).toMatchObject({ status: 'answered', models: ['reviewed'] });
     expect(p.segments).toEqual(resolve({ now: w.now, page: approvedRead(NEW), alerts: [] }).segments);
     expect(p.doubts.map((d) => d.title).filter((t) => t.includes('latest update') || t === 'Usual hours not listed')).toEqual([]);
+    // A correction that passes its checks goes on the log without an email
+    expect(w.emails).toEqual([]);
+    const entry = (await w.log()).at(-1)!;
+    expect(entry.alarms).toEqual([]);
+    expect(renderText(entry.blocks)).toContain('Using your correction (override.json).');
+  });
+
+  it('emails when a correction fails its checks, and logs each new upload', async () => {
+    const w = await afterOldPage(QUIET, (model, doc, n) => (doc === NEW ? 'not json' : approved(model, doc, n)));
+    for (let i = 0; i <= 3; i++) await w.tick(QUIET + i * 15 * MINUTE);
+    w.emails.splice(0);
+    const logged = (await w.log()).length;
+
+    await w.store.put(KEYS.override('page', NEW_HASH), badOverride('first try'));
+    await w.settle();
+    expect(w.emails.map((e) => e.subject)).toEqual(['I-5 express lanes: Your correction fails its checks']);
+    expect(w.emails[0].body).toContain('Check failed: ignored: line 9999 is not in the text');
+
+    // Uploading the same file again isn't news. A fixed one is, and isn't emailed.
+    await w.store.put(KEYS.override('page', NEW_HASH), badOverride('first try'));
+    await w.settle();
+    await w.store.put(KEYS.override('page', NEW_HASH), JSON.stringify(approvedAnswer(NEW)));
+    await w.settle();
     expect(w.emails).toHaveLength(1);
-    expect(w.emails[0].body).toContain('Using your correction (override.json).');
+    expect((await w.log()).slice(logged).map((e) => e.alarms.length)).toEqual([1, 0]);
   });
 });
 
@@ -241,7 +282,13 @@ describe('every model overloaded', () => {
     expect(w.calls.length).toBe(calls);
     p = (await w.published())!;
     expect(p.page?.status).toBe('failed');
-    expect(w.emails.map((e) => e.subject)).toEqual(["I-5 express lanes: couldn't read WSDOT's update"]);
+    // Once when it's been an hour, once more when it gives up
+    expect(w.emails.map((e) => [e.subject, e.at - QUIET])).toEqual([
+      ["I-5 express lanes: WSDOT's update still isn't read", 75 * MINUTE],
+      ["I-5 express lanes: Couldn't read WSDOT's update", 24 * 60 * MINUTE + 15 * MINUTE],
+    ]);
+    expect(w.emails[0].body).toContain(`${PAGE_NAME} is still unread 75 minutes after it appeared`);
+    expect(w.emails[0].body).toContain('Not read yet, 75 minutes after it appeared.');
     // Cooldowns double, so a day of outage costs each model only a handful of calls
     for (const model of ['gemini-4-hydrogen', 'gpt-oss-120b']) {
       const n = w.calls.filter((c) => c.model === model).length;
@@ -252,36 +299,56 @@ describe('every model overloaded', () => {
 });
 
 describe('emails', () => {
-  it(`stop after ${EMAILS_PER_DAY} a day, and say so in the last one`, async () => {
+  it('only go out when something needs a look', async () => {
     const w = await afterOldPage(QUIET);
-    // WSDOT flips between two versions all day
+    await w.tick(QUIET);
+    expect((await w.published())!.page?.status).toBe('answered');
+    expect(w.emails).toEqual([]);
+    expect((await w.log()).at(-1)).toMatchObject({ title: '18 changes for drivers', alarms: [], emailed: false });
+  });
+
+  it(`stop after ${EMAILS_PER_DAY} a day, and say so in the last one`, async () => {
+    const w = await afterOldPage(QUIET, (model, doc, n) => (doc === NEW ? 'not json' : approved(model, doc, n)));
+    for (let i = 0; i <= 3; i++) await w.tick(QUIET + i * 15 * MINUTE);
+    // Couldn't read it: the first email of the day
+    expect(w.emails).toHaveLength(1);
     for (let i = 0; i < 20; i++) {
-      w.html = pageHtml(i % 2 ? OLD : NEW);
-      await w.tick(QUIET + i * 15 * MINUTE);
+      await w.store.put(KEYS.override('page', NEW_HASH), badOverride(`try ${i}`));
+      await w.settle();
     }
-    // Reading the Oct. 27 page that morning was the first email of the day
-    expect(w.emails).toHaveLength(EMAILS_PER_DAY - 1);
+    expect(w.emails).toHaveLength(EMAILS_PER_DAY);
     expect((await w.publishState())!.emailsToday).toBe(EMAILS_PER_DAY);
     expect(w.emails.at(-1)!.body).toContain('This is the last email today.');
     expect(w.emails.slice(0, -1).some((e) => e.body.includes('last email'))).toBe(false);
-    expect(w.calls).toHaveLength(2);
+    // Every try is still on the log
+    const log = (await w.log()).filter((e) => e.title === 'Your correction fails its checks');
+    expect(log.map((e) => e.emailed)).toEqual([...Array(EMAILS_PER_DAY - 1).fill(true), ...Array(20 - EMAILS_PER_DAY + 1).fill(false)]);
 
-    w.html = pageHtml(NEW);
-    await w.tick(seattleTime('2026-12-02T08:00'));
-    w.html = pageHtml(OLD);
-    await w.tick(seattleTime('2026-12-02T08:15'));
+    w.now = seattleTime('2026-12-02T08:00');
+    await w.store.put(KEYS.override('page', NEW_HASH), badOverride('next day'));
+    await w.settle();
     expect(w.emails).toHaveLength(EMAILS_PER_DAY + 1);
+  });
+
+  it('keep account IDs from model errors off the public log', async () => {
+    const limited = new ProviderError('rate-minute', 'HTTP 429: Rate limit reached for model in organization org_01abcdef on tokens per minute', 429);
+    const w = await afterOldPage(QUIET, (model, doc, n) => (model.id === 'gpt-oss-120b' ? limited : approved(model, doc, n)));
+    await w.tick(QUIET);
+    const text = renderText((await w.log()).at(-1)!.blocks);
+    expect(text).toContain('organization org_… on tokens');
+    expect(text).not.toContain('org_01abcdef');
   });
 
   it('show the whole page with line numbers, marking what changed since the last version', async () => {
     const first = new World(QUIET - 120 * MINUTE);
     first.html = pageHtml(OLD);
     await first.tick();
-    expect(first.emails[0].body).toContain('The whole page\n\nThe server has no earlier version to compare.');
+    expect(renderText((await first.log())[0].blocks)).toContain('The whole page\n\nThe server has no earlier version to compare.');
 
     const w = await afterOldPage(QUIET);
     await w.tick(QUIET);
-    const { body, html } = w.emails.at(-1)!;
+    const { blocks } = (await w.log()).at(-1)!;
+    const [body, html] = [renderText(blocks), renderHtml(blocks)];
     expect(body).toContain(`What changed since the last version (${documentHash(OLD).slice(0, 8)})`);
     const lines = numberedLines(DOCUMENTS[NEW].text);
     // Every line of the new version is there with its number, then a summary
@@ -489,7 +556,7 @@ describe('the API', () => {
     await w.tick(QUIET);
   });
 
-  it.each(['/status', '/healthcheck', '/badge.svg', '/icon.svg', '/nope'])('%s is open to any site and kept out of search results', async (path) => {
+  it.each(['/status', '/log', '/healthcheck', '/badge.svg', '/icon.svg', '/nope'])('%s is open to any site and kept out of search results', async (path) => {
     const res = await w.get(path);
     expect(res.headers['Access-Control-Allow-Origin']).toBe('*');
     expect(res.headers['X-Robots-Tag']).toBe('noindex');
@@ -555,5 +622,21 @@ describe('the API', () => {
 
   it('serves 404 for anything else', async () => {
     expect((await w.get('/nope')).statusCode).toBe(404);
+    expect((await w.get('/log/1234567890123')).statusCode).toBe(404);
+  });
+
+  it('serves the latest log entry at /log, and each one at /log/<id> with the ones before and after', async () => {
+    const log = await w.log();
+    expect(log.length).toBeGreaterThan(1);
+    const latest = await w.get('/log');
+    expect(latest.statusCode).toBe(200);
+    expect(latest.headers['Cache-Control']).toBe('public, max-age=60');
+    const body = JSON.parse(latest.body);
+    expect(body.entry.id).toBe(log.at(-1)!.id);
+    expect(body).toMatchObject({ next: null, previous: { id: log.at(-2)!.id }, latest: { id: log.at(-1)!.id } });
+
+    const first = JSON.parse((await w.get(`/log/${log[0].id}`)).body);
+    expect(first.entry).toEqual(log[0]);
+    expect(first).toMatchObject({ previous: null, next: { id: log[1].id, title: log[1].title }, latest: { id: log.at(-1)!.id } });
   });
 });

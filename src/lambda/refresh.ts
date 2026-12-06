@@ -22,6 +22,8 @@ const MINUTE = 60_000;
 export const RETRY_AFTER = 10 * MINUTE;
 /** Stop retrying a document this long after it first appeared */
 export const GIVE_UP_AFTER = 24 * 60 * MINUTE;
+/** A document still unread this long after it appeared fails the health check and emails Andrew */
+export const STUCK_AFTER = 60 * MINUTE;
 /** The camera list rarely changes, so it's read once a day */
 export const CAMERAS_EVERY = 24 * 60 * MINUTE;
 

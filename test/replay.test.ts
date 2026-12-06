@@ -1,11 +1,13 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Published } from '../src/core/models.ts';
 import { driverChanges } from '../src/lambda/email.ts';
+import type { LogEntry } from '../src/lambda/log.ts';
+import { renderText } from '../src/lambda/render.ts';
 import { textHash } from '../src/llm/documents.ts';
 import { resolve } from '../src/timeline/resolve.ts';
 import { simplify } from '../src/wsdot/simplify.ts';
 import { ALERT_NAMES, alertFixture, approvedRead, DOCUMENTS, documentHash, RAW_STAMPS, rawPage, stampTime } from './support.ts';
-import { type Email, World } from './world.ts';
+import { World } from './world.ts';
 
 // Replays every saved copy of WSDOT's page and every saved alert, in the order they appeared,
 // through the real refresh, interpret and publish code. The models are fakes that give the
@@ -35,7 +37,7 @@ interface Step {
   published: Published | null;
   expected: Published | null;
   newDocuments: string[];
-  emails: Email[];
+  entries: LogEntry[];
 }
 
 describe('replaying every saved page and alert', () => {
@@ -56,7 +58,7 @@ describe('replaying every saved page and alert', () => {
       if (event.alertOff) shown.delete(event.alertOff);
       world.alerts = [...shown.values()];
 
-      const emailsBefore = world.emails.length;
+      const logBefore = (await world.log()).length;
       await world.tick(event.at);
 
       const active = (await world.active())!;
@@ -77,7 +79,7 @@ describe('replaying every saved page and alert', () => {
             ),
           })
         : null;
-      steps.push({ event, published: await world.published(), expected, newDocuments, emails: world.emails.slice(emailsBefore) });
+      steps.push({ event, published: await world.published(), expected, newDocuments, entries: (await world.log()).slice(logBefore) });
     }
   });
 
@@ -123,31 +125,29 @@ describe('replaying every saved page and alert', () => {
     expect(first.published!.doubts.map((d) => d.title)).toContain("Couldn't read WSDOT's page");
   });
 
-  it('emails once for each step that brings a new document or changes what drivers see, and never otherwise', () => {
+  it('logs each step that brings a new document or changes what drivers see, and never otherwise', () => {
     let quiet = 0;
-    steps.forEach(({ event, published, newDocuments, emails }, i) => {
+    steps.forEach(({ event, published, newDocuments, entries }, i) => {
       const changed = driverChanges(steps[i - 1]?.published ?? null, published!, event.at).length > 0;
       const why = `${new Date(event.at).toISOString()} ${newDocuments.join(', ')}`;
-      expect(emails.length, why).toBe(newDocuments.length || changed ? 1 : 0);
-      if (!newDocuments.length && changed) expect(emails[0].body, why).toContain('Why: WSDOT took down an alert');
-      if (!emails.length) quiet++;
+      expect(entries.length > 0, why).toBe(newDocuments.length > 0 || changed);
+      if (!newDocuments.length && changed) expect(renderText(entries[0].blocks), why).toContain('Why: WSDOT took down an alert');
+      if (!entries.length) quiet++;
     });
     expect(quiet).toBeGreaterThan(20);
   });
 
-  it('names every new document in its email, with the commands to correct it', () => {
-    for (const { newDocuments, emails } of steps) {
+  it('names every new document in the log, and emails none of them, since the models always agree', () => {
+    for (const { newDocuments, entries } of steps) {
+      const text = entries.map((e) => renderText(e.blocks)).join('\n');
       for (const name of newDocuments) {
-        const folder = `${name.startsWith('page') ? 'pages' : 'alerts'}/${documentHash(name)}`;
-        expect(emails[0].body, name).toContain(`aws s3 cp override.json s3://andrewmacheret-i5/${folder}/override.json --profile personal`);
-        expect(emails[0].body, name).toContain('Read by gemini-4-hydrogen and gpt-oss-120b.');
-        expect(emails[0].body, name).toContain('gemini-4-hydrogen and gpt-oss-120b agree on every time.');
+        expect(text, name).toContain('Read by gemini-4-hydrogen and gpt-oss-120b.');
+        expect(text, name).toContain('gemini-4-hydrogen and gpt-oss-120b agree on every time.');
       }
+      expect(text).not.toContain('aws s3');
+      for (const e of entries) expect(e).toMatchObject({ alarms: [], emailed: false });
     }
-    for (const e of world.emails) {
-      expect(e.subject).toMatch(/^I-5 express lanes: /);
-      expect(e.subject.length).toBeLessThan(100);
-    }
+    expect(world.emails).toEqual([]);
   });
 
   it('serves the last step through the API', async () => {
