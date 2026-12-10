@@ -80,6 +80,12 @@ export interface AnswerFile {
   /** Every answer, passing or not */
   results: ModelResult[];
   attempts: Attempt[];
+  /** The notes from config/notes.json the models got */
+  notes?: string[];
+  /** When this reading started over because the notes changed */
+  startedAt?: number;
+  /** The last reading's passing answers and notes, shown until this reading has one */
+  earlier?: { notes: string[]; results: ModelResult[] };
 }
 
 export const passing = (f: AnswerFile | null) => (f?.results ?? []).filter((r) => r.errors.length === 0 && r.answer !== null);
@@ -104,7 +110,8 @@ export interface PublishState {
   noticePage: string | null;
   /**
    * Document events already logged, like "<hash>:answered:gemini-4-hydrogen,gpt-oss-120b",
-   * "<hash>:answered:reviewed@<override hash>" or "<hash>:stuck"
+   * "<hash>:answered:reviewed@<override hash>" or "<hash>:stuck", with ":notes@<hash of the notes>"
+   * added when the reading used notes
    */
   logged: string[];
   emailDay: string;

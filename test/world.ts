@@ -27,7 +27,7 @@ export function documentIn(user: string): string {
 }
 
 /** What a fake model does: return text, or throw a ProviderError */
-export type Behavior = (model: ModelConfig, document: string, call: number) => string | ProviderError;
+export type Behavior = (model: ModelConfig, document: string, call: number, user?: string) => string | ProviderError;
 
 export const approved: Behavior = (_model, document) => JSON.stringify(approvedAnswer(document));
 
@@ -47,7 +47,7 @@ export class World {
   travelTimes: WsdotTravelTime[] = [];
   cameras: WsdotCamera[] = cameraFeed();
   behavior: Behavior = approved;
-  readonly calls: { at: number; model: string; document: string }[] = [];
+  readonly calls: { at: number; model: string; document: string; user: string }[] = [];
   readonly emails: Email[] = [];
   readonly api: (event: HttpEvent) => Promise<HttpResponse | unknown>;
 
@@ -68,8 +68,8 @@ export class World {
 
   readonly call: CallModel = async (model, user) => {
     const document = documentIn(user);
-    this.calls.push({ at: this.now, model: model.id, document });
-    const out = this.behavior(model, document, this.calls.length);
+    this.calls.push({ at: this.now, model: model.id, document, user });
+    const out = this.behavior(model, document, this.calls.length, user);
     if (out instanceof ProviderError) throw out;
     return { text: out, usage: { input: 1000, output: 500, thinking: null }, finish: 'stop' };
   };

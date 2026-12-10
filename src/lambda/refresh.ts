@@ -3,6 +3,7 @@ import * as Seattle from '../core/seattle.ts';
 import type { Document } from '../llm/answer.ts';
 import { emptyAnswerFile } from '../llm/chain.ts';
 import { alertDocument, pageDocument, textHash } from '../llm/documents.ts';
+import { type Note, notesInUse, sameNotes } from '../llm/notes.ts';
 import { alertHash, isExpressLaneAlert } from '../wsdot/alerts.ts';
 import { corridorCameras } from '../wsdot/cameras.ts';
 import { simplify } from '../wsdot/simplify.ts';
@@ -39,22 +40,27 @@ async function saveDocument(store: Store, kind: 'page' | 'alert', hash: string, 
 }
 
 /**
- * Starts Interpret again for a document that still needs answers. Past GIVE_UP_AFTER, marks it
- * done instead, which starts Publish so the page and the email say it couldn't be read.
+ * Starts Interpret again for a document that still needs answers, or right away when the notes in
+ * use changed. Past GIVE_UP_AFTER from the start of the reading, marks it done instead, which
+ * starts Publish so the page and the email say it couldn't be read.
  */
-async function retryIfStuck(store: Store, kind: 'page' | 'alert', hash: string, firstSeen: number, now: number) {
+async function retryIfStuck(store: Store, kind: 'page' | 'alert', hash: string, firstSeen: number, notes: string[], now: number) {
   const file = await getJson<AnswerFile>(store, KEYS.answer(kind, hash));
+  const restart = async () => {
+    const doc = await store.get(KEYS.document(kind, hash));
+    if (doc === null) return false;
+    await store.put(KEYS.document(kind, hash), doc, 'application/json');
+    return true;
+  };
+  if (file && !sameNotes(file.notes, notes)) return (await restart()) ? 'reread' : null;
   if (file?.done) return null;
-  if (now - firstSeen > GIVE_UP_AFTER) {
+  if (now - Math.max(firstSeen, file?.startedAt ?? 0) > GIVE_UP_AFTER) {
     await putJson(store, KEYS.answer(kind, hash), { ...(file ?? emptyAnswerFile(kind, hash, now)), done: true, updatedAt: now });
     return 'gave up';
   }
   const last = file ? Math.max(file.updatedAt, ...file.attempts.map((a) => a.at)) : firstSeen;
   if (now - last < RETRY_AFTER) return null;
-  const doc = await store.get(KEYS.document(kind, hash));
-  if (doc === null) return null;
-  await store.put(KEYS.document(kind, hash), doc, 'application/json');
-  return 'retried';
+  return (await restart()) ? 'retried' : null;
 }
 
 export interface RefreshResult {
@@ -63,6 +69,8 @@ export interface RefreshResult {
   live: LiveReading | null;
   retried: string[];
   gaveUp: string[];
+  /** Read again because the notes changed */
+  reread: string[];
 }
 
 export async function refresh(store: Store, wsdot: Wsdot, now: number): Promise<RefreshResult> {
@@ -135,14 +143,17 @@ export async function refresh(store: Store, wsdot: Wsdot, now: number): Promise<
 
   const retried: string[] = [];
   const gaveUp: string[] = [];
+  const reread: string[] = [];
+  const notes = notesInUse(await getJson<Note[]>(store, KEYS.notes), now);
   const docs = [...(active.page ? [{ kind: 'page' as const, ...active.page }] : []), ...active.alerts.map((a) => ({ kind: 'alert' as const, ...a }))];
   for (const d of docs) {
-    const outcome = await retryIfStuck(store, d.kind, d.hash, d.firstSeen, now);
+    const outcome = await retryIfStuck(store, d.kind, d.hash, d.firstSeen, notes, now);
     if (outcome === 'retried') retried.push(d.hash);
     if (outcome === 'gave up') gaveUp.push(d.hash);
+    if (outcome === 'reread') reread.push(d.hash);
   }
 
   if (JSON.stringify(active) !== JSON.stringify(old)) await putJson(store, KEYS.active, active);
   await putJson(store, KEYS.refresh, state);
-  return { refresh: state, active, live, retried, gaveUp };
+  return { refresh: state, active, live, retried, gaveUp, reread };
 }

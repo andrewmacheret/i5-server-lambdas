@@ -180,6 +180,73 @@ describe('two readings that disagree', () => {
   });
 });
 
+describe('notes for the models', () => {
+  const NOTE = 'The early closing on Dec. 2 is at 9 p.m.';
+  const late = (() => {
+    const a = approvedAnswer(NEW);
+    const c = a.changes.find((x) => x.title.startsWith('Closing early'))!;
+    c.spans = c.spans.map(([s, e]) => [s === '2026-12-02T21:00' ? '2026-12-02T22:00' : s, e]);
+    return JSON.stringify(a);
+  })();
+  // Groq reads Dec. 2 wrong unless it has the note
+  const needsNote: Behavior = (model, doc, n, user) =>
+    model.provider === 'groq' && doc === NEW && !user?.includes(NOTE) ? late : approved(model, doc, n, user);
+  const addNote = (w: World, until: string | null) => w.store.put(KEYS.notes, JSON.stringify([{ text: NOTE, until, added: w.now }]));
+
+  it('are read with the page up now, which is logged again, until they expire', async () => {
+    const w = await afterOldPage(QUIET, needsNote);
+    await w.tick(QUIET);
+    expect(w.emails.map((e) => e.subject)).toEqual(['I-5 express lanes: The models disagree']);
+    expect(w.emails[0].body).toContain('npm run note -- add');
+    const calls = w.calls.length;
+
+    await addNote(w, '2026-12-02');
+    await w.tick(QUIET + 15 * MINUTE);
+    const reread = w.calls.slice(calls);
+    expect(reread.map((c) => c.document)).toEqual([NEW, NEW]);
+    expect(reread[0].user).toContain(`Notes from the person who runs this program:\n- ${NOTE}\n\n<text>`);
+    const p = (await w.published())!;
+    expect(p.page).toMatchObject({ status: 'answered', models: ['gemini-4-hydrogen', 'gpt-oss-120b'] });
+    expect(p.doubts.filter((d) => d.source === 'models')).toEqual([]);
+    expect(w.emails).toHaveLength(1);
+    expect(renderText((await w.log()).at(-1)!.blocks)).toContain(`With your notes:\n\n  ${NOTE}`);
+
+    // Once a day later, without reading it again in between
+    await w.tick(QUIET + 30 * MINUTE);
+    expect(w.calls.length).toBe(calls + 2);
+    await w.tick(seattleTime('2026-12-03T00:15'));
+    expect(w.calls.slice(calls + 2).map((c) => c.user.includes(NOTE))).toEqual([false, false]);
+    expect((await w.answerFile('page', NEW_HASH))!.notes).toEqual([]);
+  });
+
+  it("keep the last reading until the new one has answers, timing it from when the notes changed", async () => {
+    const w = await afterOldPage(QUIET);
+    await w.tick(QUIET);
+    w.behavior = everyone(overloaded);
+
+    const later = QUIET + 23 * 60 * MINUTE;
+    w.now = later;
+    await addNote(w, null);
+    await w.tick(later);
+    const p = (await w.published())!;
+    expect(p.page).toMatchObject({ status: 'answered', models: ['gemini-4-hydrogen', 'gpt-oss-120b'] });
+    expect(p.segments).toEqual(resolve({ now: later, page: approvedRead(NEW), alerts: [] }).segments);
+
+    // A day after the page appeared isn't a day after the notes changed
+    await w.tick(QUIET + 24 * 60 * MINUTE + 15 * MINUTE);
+    const file = (await w.answerFile('page', NEW_HASH))!;
+    expect(file).toMatchObject({ done: false, notes: [NOTE], startedAt: later });
+    expect(file.earlier?.notes).toEqual([]);
+    expect(w.emails).toEqual([]);
+
+    // Once the models are back from their cooldowns
+    w.behavior = approved;
+    for (let t = later + 2 * 60 * MINUTE; !(await w.answerFile('page', NEW_HASH))!.done && t < later + 12 * 60 * MINUTE; t += 15 * MINUTE) await w.tick(t);
+    expect((await w.answerFile('page', NEW_HASH))!).toMatchObject({ done: true, notes: [NOTE] });
+    expect(renderText((await w.log()).at(-1)!.blocks)).toContain(`With your notes:\n\n  ${NOTE}`);
+  });
+});
+
 describe('a page version no model can read', () => {
   it('retries every 15 minutes until every model has had 3 tries, then gives up and says so', async () => {
     const w = await afterOldPage(QUIET, (model, doc, n) => (doc === NEW ? '{"schedule": "not this"}' : approved(model, doc, n)));

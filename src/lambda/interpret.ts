@@ -2,11 +2,13 @@ import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import type { Document } from '../llm/answer.ts';
 import { emptyAnswerFile, interpret } from '../llm/chain.ts';
 import { DEFAULT_CHAINS } from '../llm/models.ts';
+import { type Note, notesInUse, sameNotes, startOver } from '../llm/notes.ts';
 import { type CallModel, type KeyLookup, type ModelConfig, modelCaller } from '../llm/providers.ts';
 import type { AnswerFile, ModelState } from './state.ts';
 import { getJson, KEYS, parseDocumentKey, putJson, S3Store, type Store } from './store.ts';
 
 // Runs when a document.json is written: a new page version or alert, or a retry from the refresh.
+// When the notes in use have changed since the last reading, the reading starts over with them.
 
 export interface S3Event {
   Records?: { s3?: { object?: { key?: string } } }[];
@@ -18,7 +20,9 @@ export async function interpretKey(store: Store, key: string, call: CallModel, c
   const { kind, hash } = parsed;
   const doc = await getJson<Document>(store, key);
   if (!doc) return null;
-  const old = (await getJson<AnswerFile>(store, KEYS.answer(kind, hash))) ?? emptyAnswerFile(kind, hash, clock());
+  const notes = notesInUse(await getJson<Note[]>(store, KEYS.notes), clock());
+  const saved = await getJson<AnswerFile>(store, KEYS.answer(kind, hash));
+  const old = !saved ? { ...emptyAnswerFile(kind, hash, clock()), notes } : sameNotes(saved.notes, notes) ? saved : startOver(saved, notes, clock());
   const chains = (await getJson<ModelConfig[][]>(store, KEYS.modelConfig)) ?? DEFAULT_CHAINS;
   if (old.done) return old;
   const state = (await getJson<ModelState>(store, KEYS.modelState)) ?? {};

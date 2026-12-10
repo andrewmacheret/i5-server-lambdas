@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "build": "esbuild src/lambda/api.ts src/lambda/interpret.ts src/lambda/publish.ts --bundle --platform=node --target=node24 --format=esm --external:@aws-sdk/* --outdir=dist --out-extension:.js=.mjs",
     "api": "node scripts/local-api.ts",
-    "eval": "node scripts/eval.ts"
+    "eval": "node scripts/eval.ts",
+    "note": "node scripts/note.ts"
   },
   "engines": {
     "node": ">=24"

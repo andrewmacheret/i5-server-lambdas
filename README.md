@@ -15,7 +15,7 @@ WSDOT doesn't publish a feed for the express lanes. It posts the weekly schedule
 Three Lambdas share the private S3 bucket `andrewmacheret-i5`. Each runs when the one before it writes a file:
 
 1. **`I5Express` refreshes** every 15 minutes (EventBridge rule `I5ExpressRefresh`). It reads WSDOT's page, alerts and travel times, and never calls an LLM. A new page version or express lane alert is saved as `document.json` under its hash. `active.json` lists what's up now, and only changes when that does (or the day changes).
-2. **`I5ExpressInterpret`** runs when a `document.json` is written. It asks both model chains for an answer, checks each one, and saves everything to `answer.json`. It makes at most 4 model calls a run. If a chain still has no answer, the next refresh starts it again, for up to 24 hours.
+2. **`I5ExpressInterpret`** runs when a `document.json` is written. It asks both model chains for an answer, checks each one, and saves everything to `answer.json`. It makes at most 4 model calls a run. If a chain still has no answer, the next refresh starts it again, for up to 24 hours. When your [notes](#notes-for-the-models) change, it reads the documents up now again with them.
 3. **`I5ExpressPublish`** runs when `active.json`, an `answer.json` or an `override.json` is written. It works out the timeline and saves `published.json`. When something changed for drivers, or a document was read, couldn't be read, or got a correction, it adds a review to [the log](https://andrewmacheret.com/projects/i5/log). It only emails the review through SES (from `i5@andrewmacheret.com`, at most 12 a day) when something needs a look:
    - the two model chains disagree about the lanes from now on
    - no model could read a document
@@ -99,6 +99,20 @@ aws s3 cp s3://andrewmacheret-i5/pages/<hash>/answer.json answer.json --profile 
 
 Copy the best `answer` from `results` into `override.json`, fix it, and upload it next to `answer.json`. Publish runs right away, uses your answer instead of the models', and logs it. You get an email if it fails the checks. Delete `override.json` to go back to the models' reading.
 
+### Notes for the models
+
+When WSDOT's text is wrong, or the models read it differently, you can give them a note instead. Every model gets the notes in use ahead of the text it reads, and follows them where the text says otherwise.
+
+```
+npm run note -- add "WSDOT wrote Thursday, Dec. 25, but means Friday, Dec. 25" --until 2026-12-26
+npm run note -- list
+npm run note -- rm 1
+```
+
+`--until` is the last day in Seattle the note is used. Leave it off to keep the note until you remove it. The notes are kept in `config/notes.json`, and the script uses the AWS credentials in `AWS_PROFILE`.
+
+Adding or removing a note has the models read the page and alerts up now again, and the refresh does the same when a note expires. The last reading counts until the new one has an answer. The new one is logged like a new document, with the notes it used, and the 24 hours before Interpret gives up start again. Notes go on the public log, so keep them about WSDOT's text.
+
 ## S3 layout
 
 | Key | What it is |
@@ -112,6 +126,7 @@ Copy the best `answer` from `results` into `override.json`, fix it, and upload i
 | `published.json`, `publish-state.json` | The timeline the API serves, which events are logged, and emails sent today |
 | `log/index.json`, `log/<id>.json` | The log: the last 1000 entries' titles, and each entry |
 | `model-state.json`, `config/models.json` | Calls and cooldowns per model per day, and the model list if you changed it |
+| `config/notes.json` | Your notes for the models, from `npm run note` |
 | `unreadable.html` | The last page that was missing the parts the server looks for |
 
 ## Health check
@@ -130,6 +145,7 @@ You need Node.js 24 or later.
 | `npm run api` | Run the API on [localhost:8787](http://localhost:8787/status) from a saved page, with fake models giving the approved answers. Add `-- --page <stamp>` for an older page, or `-- --at <time>` for the newest page at another time, with saved travel times and cameras. |
 | `npm run build` | Bundle the three Lambdas into `dist/` |
 | `npm run eval -- <model>` | Have a real model read every saved page and alert, and check its answers |
+| `npm run note -- list` | List, add or remove [notes for the models](#notes-for-the-models) |
 
 The tests use 93 copies of WSDOT's page saved by the Wayback Machine since 2021 (65 different versions), 11 express lane alerts, and a hand-checked answer for each in `test/answers`. They cover the checks, the timeline from every version, the model chains with fake models, every failure path, the API, and a replay of every saved page and alert in order through all three Lambdas.
 
@@ -140,7 +156,7 @@ Pushes to `main` run the tests, then GitHub Actions ([`deploy.yml`](.github/work
 The workflow signs in to AWS with GitHub OIDC, using the IAM role `GitHubDeployI5ServerLambdas` in the `AWS_ROLE_ARN` repo variable. The Lambdas run as their own roles:
 
 - `I5ExpressLambda` (the API and refresh) can read and write the bucket and read `/i5/wsdot-access-code` from SSM.
-- `I5ExpressInterpretLambda` can read and write `pages/*`, `alerts/*` and the model files, and read `/i5/gemini-api-key` and `/i5/groq-api-key`.
+- `I5ExpressInterpretLambda` can read and write `pages/*`, `alerts/*` and the model files, read `config/notes.json`, and read `/i5/gemini-api-key` and `/i5/groq-api-key`.
 - `I5ExpressPublishLambda` can read the bucket, write `published.json`, `publish-state.json` and `log/*`, and send email through SES from `i5@andrewmacheret.com`.
 
 Settings that aren't in git:

@@ -168,7 +168,7 @@ export function createHandler(store: Store, wsdot: Wsdot, clock: () => number = 
     if (event.refresh) {
       const result = await refresh(store, wsdot, now);
       cached = null;
-      console.log(JSON.stringify({ ...result.refresh, page: result.active.page?.hash, alerts: result.active.alerts.length, retried: result.retried, gaveUp: result.gaveUp }));
+      console.log(JSON.stringify({ ...result.refresh, page: result.active.page?.hash, alerts: result.active.alerts.length, retried: result.retried, gaveUp: result.gaveUp, reread: result.reread }));
       return result.refresh;
     }
 

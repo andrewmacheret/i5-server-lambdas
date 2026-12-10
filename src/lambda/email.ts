@@ -20,6 +20,12 @@ export interface DocumentReport {
   chains: string[][];
   /** The version before this one, if the server saw one */
   previous: { hash: string; doc: Document } | null;
+  /** The notes from config/notes.json behind the answers shown */
+  notes: string[];
+  /** When the reading started: when the document appeared, or when the notes last changed */
+  since: number;
+  /** The notes changed, and the answers shown are from before, until the models read it again */
+  rereading: boolean;
 }
 
 export interface EmailInput {
@@ -105,7 +111,11 @@ function disagreement(read: ReadDocument, input: EmailInput) {
   return { a: a.model, b: b.model, diffs };
 }
 
-const isStuck = (r: DocumentReport, now: number) => r.read.status === 'pending' && now - r.read.firstSeen > STUCK_AFTER;
+const isStuck = (r: DocumentReport, now: number) => r.read.status === 'pending' && now - r.since > STUCK_AFTER;
+
+/** "3 min after it appeared", or after the notes changed when the reading started over */
+const sinceText = (r: DocumentReport, now: number) =>
+  `${minutes(now - r.since)} after ${r.since > r.read.firstSeen ? 'your notes changed' : 'it appeared'}`;
 
 /** The whole document with its line numbers, marked against the last version when there is one */
 function changesBlocks(r: DocumentReport): Block[] {
@@ -190,7 +200,7 @@ function documentBlocks(r: DocumentReport, input: EmailInput): Block[] {
     out.push({
       kind: 'para',
       line: [
-        { text: `Not read yet, ${minutes(input.now - read.firstSeen)} after it appeared.`, tone: isStuck(r, input.now) ? 'bad' : 'warn', bold: true },
+        { text: `Not read yet, ${sinceText(r, input.now)}.`, tone: isStuck(r, input.now) ? 'bad' : 'warn', bold: true },
         " Until it is, the last version's notices count.",
       ],
     });
@@ -205,6 +215,10 @@ function documentBlocks(r: DocumentReport, input: EmailInput): Block[] {
   } else {
     out.push({ kind: 'para', line: ['Read by ', bold(read.answers.map((a) => a.model).join(' and ')), '.'] });
   }
+  if (r.rereading) {
+    out.push({ kind: 'para', line: [{ text: 'Your notes changed.', tone: 'warn', bold: true }, ' Until the models read it again, their last reading counts.'] });
+  }
+  if (r.notes.length && !override) out.push({ kind: 'para', line: [muted('With your notes:')] }, list(r.notes));
 
   const split = disagreement(read, input);
   if (split) {
@@ -264,6 +278,8 @@ function documentBlocks(r: DocumentReport, input: EmailInput): Block[] {
         `aws s3 cp override.json ${folder}/override.json --profile personal`,
         "# To go back to the models' reading:",
         `aws s3 rm ${folder}/override.json --profile personal`,
+        '# Or give the models a note, and they read everything up now again (in i5-server-lambdas):',
+        'npm run note -- add "<what the models should know>" --until YYYY-MM-DD',
       ],
     },
   );
@@ -291,7 +307,7 @@ function alarmsOf(input: EmailInput): { title: string; text: string }[] {
     const name = docName(r);
     if (r.read.status === 'failed') out.push({ rank: 0, title: "Couldn't read WSDOT's update", text: `No model could read ${name}` });
     if (isStuck(r, input.now)) {
-      out.push({ rank: 1, title: "WSDOT's update still isn't read", text: `${name} is still unread ${minutes(input.now - r.read.firstSeen)} after it appeared` });
+      out.push({ rank: 1, title: "WSDOT's update still isn't read", text: `${name} is still unread ${sinceText(r, input.now)}` });
     }
     if (r.override?.errors.length) out.push({ rank: 2, title: 'Your correction fails its checks', text: `Your override.json for ${name} fails its checks` });
     const split = disagreement(r.read, input);

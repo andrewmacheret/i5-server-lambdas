@@ -25,6 +25,7 @@ export const KEYS = {
   publishState: 'publish-state.json',
   modelState: 'model-state.json',
   modelConfig: 'config/models.json',
+  notes: 'config/notes.json',
   sensorHistory: (day: string) => `sensors/history/${day}.json`,
   logIndex: 'log/index.json',
   log: (id: string) => `log/${id}.json`,

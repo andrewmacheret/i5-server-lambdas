@@ -3,6 +3,7 @@ import { type Published, SOURCES } from '../core/models.ts';
 import * as Seattle from '../core/seattle.ts';
 import { type Answer, checkAnswer, type Document } from '../llm/answer.ts';
 import { DEFAULT_CHAINS } from '../llm/models.ts';
+import { notesTag } from '../llm/notes.ts';
 import type { ModelConfig } from '../llm/providers.ts';
 import { type ReadDocument, resolve } from '../timeline/resolve.ts';
 import { alertLink } from '../wsdot/alerts.ts';
@@ -48,12 +49,16 @@ async function load(
   const file = await getJson<AnswerFile>(store, KEYS.answer(kind, hash));
   const overrideText = await store.get(KEYS.override(kind, hash));
   const override = overrideText === null ? null : (JSON.parse(overrideText) as Answer);
-  const good = passing(file).sort((a, b) => a.chain - b.chain || a.at - b.at);
+  // While the models read it again with new notes, the last reading's answers count
+  const fresh = passing(file);
+  const earlier = !fresh.length && file?.earlier?.results.length ? file.earlier : null;
+  const good = (earlier?.results ?? fresh).sort((a, b) => a.chain - b.chain || a.at - b.at);
+  const since = Math.max(firstSeen, file?.startedAt ?? 0);
   // One answer per chain: the first that passed
   const answers = override
     ? [{ model: 'reviewed', answer: override }]
     : good.filter((r, i) => good.findIndex((o) => o.chain === r.chain) === i).map((r) => ({ model: r.model, answer: r.answer! }));
-  const status: ReadDocument['status'] = answers.length ? 'answered' : file?.done || now - firstSeen > GIVE_UP_AFTER ? 'failed' : 'pending';
+  const status: ReadDocument['status'] = answers.length ? 'answered' : file?.done || now - since > GIVE_UP_AFTER ? 'failed' : 'pending';
   const read: ReadDocument = {
     kind,
     hash,
@@ -73,16 +78,20 @@ async function load(
       read,
       file,
       override: override ? { answer: override, ...checkAnswer(doc, override) } : null,
+      notes: earlier ? earlier.notes : (file?.notes ?? []),
+      since,
+      rereading: earlier !== null,
       chains: chains.map((c) => c.map((m) => m.id)),
       previous: previousDoc ? { hash: previousHash!, doc: previousDoc } : null,
     },
   };
 }
 
-function eventKey({ read, overrideHash }: Loaded) {
-  if (read.status === 'pending') return `${read.hash}:stuck`;
+function eventKey({ read, overrideHash, report }: Loaded) {
+  const tag = notesTag(report.notes);
+  if (read.status === 'pending') return `${read.hash}:stuck${tag}`;
   const models = read.answers.map((a) => (a.model === 'reviewed' && overrideHash ? `reviewed@${overrideHash}` : a.model));
-  return `${read.hash}:${read.status}:${models.join(',')}`;
+  return `${read.hash}:${read.status}:${models.join(',')}${read.answers[0]?.model === 'reviewed' ? '' : tag}`;
 }
 
 export async function publish(store: Store, send: Send, now: number): Promise<Published | null> {
@@ -130,7 +139,7 @@ export async function publish(store: Store, send: Send, now: number): Promise<Pu
   // Log when the timeline changes, or the first time a document is answered, fails, is overridden
   // or is still unread after an hour
   const events = [page, ...alerts]
-    .filter((d): d is Loaded => d !== null && (d.read.status !== 'pending' || now - d.read.firstSeen > STUCK_AFTER))
+    .filter((d): d is Loaded => d !== null && (d.read.status !== 'pending' || now - d.report.since > STUCK_AFTER))
     .map((d) => ({ d, key: eventKey(d) }));
   const fresh = events.filter((e) => !state.logged.includes(e.key));
   const input = {

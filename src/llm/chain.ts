@@ -56,7 +56,7 @@ export async function interpret(input: InterpretInput): Promise<{ file: AnswerFi
   const started = clock();
   const deadline = started + TIME_PER_RUN;
   const perChain = Math.max(1, Math.floor(CALLS_PER_RUN / Math.max(1, chains.length)));
-  const user = userMessage(doc);
+  const user = userMessage(doc, file.notes ?? []);
 
   const runChain = async (chain: ModelConfig[], index: number) => {
     const skipped = new Set<string>();
